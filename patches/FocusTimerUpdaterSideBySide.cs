@@ -247,7 +247,19 @@ internal static class FocusTimerUpdater
                     File.Move(temp, pointerPath);
                 }
             }
-            Status(version, "failed", "新バージョンの起動確認に失敗しました。前のバージョン設定へ戻しました。");
+            Status(version, "failed", "新バージョンの起動確認に失敗しました。前のEXEから再起動します。");
+            // The old executable is still intact in its original version folder.
+            try
+            {
+                if (File.Exists(currentExe))
+                {
+                    ProcessStartInfo restartOld = new ProcessStartInfo(currentExe);
+                    restartOld.WorkingDirectory = Path.GetDirectoryName(currentExe);
+                    restartOld.UseShellExecute = true;
+                    Process.Start(restartOld);
+                }
+            }
+            catch (Exception restartError) { Log("Previous version restart failed: " + restartError); }
             throw;
         }
     }
