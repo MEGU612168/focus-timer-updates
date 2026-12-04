@@ -3,3 +3,5 @@ Build Focus Timer ULTIMATE PRO v44.0.6 from v44.0.5. Preserve Independent Alarm 
 Retry v44.0.6 after correcting separate Windows test-file copy commands.
 
 Retry v44.0.6 after narrowing the deprecated API assertion to actual method calls.
+
+Retry after correcting the updater success-status assertion.
