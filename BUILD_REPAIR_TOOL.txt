@@ -5,3 +5,5 @@ Retry recovery v4 build with bounded candidate search (do not crawl Python toolc
 Run bounded-search recovery v4 build in parallel with prior scan attempt.
 
 Make Inno post-install launch interactive-only (skipifsilent).
+
+Rebuild and publish the tested native installer after fixing GH_TOKEN expression.
