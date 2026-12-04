@@ -1,3 +1,5 @@
 Rebuild FocusTimer_Repair.exe with legacy JSON discovery and history/settings recovery. Do not install if no valid saved data is found.
 
 Publish the recovery-first executable as FocusTimer_Recovery.exe to avoid cached older repair downloads.
+
+Rebuild recovery tool with blank-data guard.
