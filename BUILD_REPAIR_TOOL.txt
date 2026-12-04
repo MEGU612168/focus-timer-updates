@@ -3,3 +3,5 @@ Rebuild FocusTimer_Repair.exe with legacy JSON discovery and history/settings re
 Publish the recovery-first executable as FocusTimer_Recovery.exe to avoid cached older repair downloads.
 
 Rebuild recovery tool with blank-data guard.
+
+Build FocusTimer_Recovery_v2.exe. Select exact confirmed 03:13:40 and goal_total_count 11 source; preserve independent alarm presets. Upload to v44.0.2.
