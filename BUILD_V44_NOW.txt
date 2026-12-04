@@ -16,3 +16,5 @@ Re-run v44.0.8 after cleaning up the isolated Inno test install before testing t
 Retry after changing Bridge integration to wait only for Bridge PID (the launched FocusTimer GUI must remain running and must not be included in a process-tree wait).
 
 Run corrected v44.0.8 integration with independent Actions concurrency group.
+
+Retry the complete v44.0.8 build after making the publisher console output Unicode-safe on Windows.
