@@ -50,6 +50,17 @@ class MobileSleepRecoveryTests(unittest.TestCase):
         self.assertIn("_ensure_mobile_recovery_checkpoint()", code)
         self.assertIn('"recovery_waiting": bool(_mobile_recovery_active)', SOURCE)
 
+    def test_unfinished_sync_checkpoint_survives_app_restart(self):
+        tick = ast.get_source_segment(SOURCE, find_function("tick"))
+        finalize = ast.get_source_segment(SOURCE, find_function("process_mobile_action_batch"))
+        self.assertIn('checkpoint_name = str(data.get("mobile_recovery_checkpoint", ""))', tick)
+        self.assertIn('os.path.isfile(checkpoint_candidate)', tick)
+        self.assertIn('_mobile_recovery_active = True', tick)
+        self.assertIn('previous_checkpoint = data.get("mobile_recovery_checkpoint", "")', finalize)
+        self.assertIn('data["mobile_recovery_checkpoint"] = ""', finalize)
+        self.assertLess(finalize.index('data["mobile_recovery_checkpoint"] = ""'), finalize.index("if not save():"))
+        self.assertIn('data["mobile_recovery_checkpoint"] = previous_checkpoint', finalize)
+
     def test_sync_checkpoint_is_atomic_and_precedes_event_mutation(self):
         checkpoint = ast.get_source_segment(SOURCE, find_function("_ensure_mobile_recovery_checkpoint"))
         batch = ast.get_source_segment(SOURCE, find_function("process_mobile_action_batch"))
