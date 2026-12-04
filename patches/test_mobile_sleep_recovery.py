@@ -105,6 +105,13 @@ class MobileSleepRecoveryTests(unittest.TestCase):
         self.assertIn('"recovered_at": now().isoformat(sep=" ")', SOURCE)
         self.assertIn("過去の経過時間は復元されません", SOURCE)
 
+    def test_wake_boundary_persists_checkpoint_before_phone_reconnects(self):
+        tick = ast.get_source_segment(SOURCE, find_function("tick"))
+        batch = ast.get_source_segment(SOURCE, find_function("process_mobile_action_batch"))
+        self.assertLess(tick.index("_ensure_mobile_recovery_checkpoint()"), tick.index("if _mobile_recovery_active:"))
+        self.assertIn("save()", tick)
+        self.assertIn("if _mobile_recovery_active and (finalize or any(", batch)
+
     def test_event_deduplication_and_persistent_ack_are_kept(self):
         code = ast.get_source_segment(SOURCE, find_function("process_mobile_action_batch"))
         self.assertIn("if event_id in processed_set:", code)
