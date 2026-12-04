@@ -1,0 +1,109 @@
+def build_powershell_update_script() -> str:
+    return r'''param(
+    [Parameter(Mandatory=$true)][int]$PidToWait,
+    [Parameter(Mandatory=$true)][string]$Target,
+    [Parameter(Mandatory=$true)][string]$Staged,
+    [Parameter(Mandatory=$true)][string]$Backup
+)
+$ErrorActionPreference = 'Stop'
+$Log = Join-Path $env:LOCALAPPDATA 'FocusTimerUltimatePro\update.log'
+function Write-UpdateLog([string]$Message) {
+    try {
+        New-Item -ItemType Directory -Path (Split-Path -Parent $Log) -Force | Out-Null
+        (Get-Date -Format o) + ' ' + $Message | Out-File -LiteralPath $Log -Append -Encoding utf8
+    } catch {}
+}
+function Get-TargetProcessIds {
+    $ids = @()
+    try {
+        $running = @(Get-CimInstance -ClassName Win32_Process -Filter "Name='FocusTimer.exe'" -ErrorAction Stop)
+        foreach ($proc in $running) {
+            if (!$proc.ExecutablePath) { continue }
+            try { $runningPath = [System.IO.Path]::GetFullPath([string]$proc.ExecutablePath) } catch { continue }
+            if ([string]::Equals($runningPath, $TargetFull, [System.StringComparison]::OrdinalIgnoreCase)) {
+                $ids += [int]$proc.ProcessId
+            }
+        }
+    } catch {
+        Write-UpdateLog ('Process enumeration warning: ' + $_.Exception.Message)
+    }
+    if (Get-Process -Id $PidToWait -ErrorAction SilentlyContinue) {
+        $ids += $PidToWait
+    }
+    return @($ids | Sort-Object -Unique)
+}
+try {
+    $TargetFull = [System.IO.Path]::GetFullPath($Target)
+    $StagedFull = [System.IO.Path]::GetFullPath($Staged)
+    $BackupFull = [System.IO.Path]::GetFullPath($Backup)
+    if (!(Test-Path -LiteralPath $StagedFull -PathType Leaf)) { throw 'Staged update file is missing.' }
+    if (!(Test-Path -LiteralPath $TargetFull -PathType Leaf)) { throw 'Current application file is missing.' }
+    if ([string]::Equals($TargetFull, $StagedFull, [System.StringComparison]::OrdinalIgnoreCase)) { throw 'Staged file is the running application.' }
+
+    Write-UpdateLog ('Waiting for application PID ' + $PidToWait)
+    # Give Tkinter a chance to finish close_window() normally after its final save().
+    $graceDeadline = [DateTime]::UtcNow.AddSeconds(12)
+    while (Get-Process -Id $PidToWait -ErrorAction SilentlyContinue) {
+        if ([DateTime]::UtcNow -ge $graceDeadline) { break }
+        Start-Sleep -Milliseconds 250
+    }
+
+    # Some Python/Tkinter helper threads can keep the process alive after root.destroy().
+    # Find every process holding this exact executable path and terminate it after the grace period.
+    $processDeadline = [DateTime]::UtcNow.AddSeconds(8)
+    while ($true) {
+        $ids = @(Get-TargetProcessIds)
+        if ($ids.Count -eq 0) { break }
+        foreach ($id in $ids) {
+            if ($id -ne $PID) {
+                Stop-Process -Id $id -Force -ErrorAction SilentlyContinue
+            }
+        }
+        if ([DateTime]::UtcNow -ge $processDeadline) { break }
+        Start-Sleep -Milliseconds 250
+    }
+    $remaining = @(Get-TargetProcessIds)
+    if ($remaining.Count -gt 0) {
+        throw ('The old application is still running. PIDs: ' + ($remaining -join ', '))
+    }
+
+    $targetDir = Split-Path -Parent $TargetFull
+    $replaceTemp = Join-Path $targetDir ('.FocusTimer.update.' + $PID + '.tmp')
+    $lastError = ''
+    $replaced = $false
+    for ($attempt = 1; $attempt -le 20; $attempt++) {
+        try {
+            # Keep a recoverable copy before touching the current executable.
+            Copy-Item -LiteralPath $Target -Destination $Backup -Force
+            # Copy to the target directory first; this also works when AppData and Downloads are on different drives.
+            [System.IO.File]::Copy($StagedFull, $replaceTemp, $true)
+            [System.IO.File]::Replace($replaceTemp, $TargetFull, $null, $true)
+            $replaced = $true
+            break
+        } catch {
+            $lastError = $_.Exception.Message
+            try { if (Test-Path -LiteralPath $replaceTemp) { Remove-Item -LiteralPath $replaceTemp -Force } } catch {}
+            Write-UpdateLog ('Replace attempt ' + $attempt + ' failed: ' + $lastError)
+            Start-Sleep -Milliseconds 500
+        }
+    }
+    if (!$replaced) { throw ('Could not replace the executable after 20 attempts: ' + $lastError) }
+
+    try { Remove-Item -LiteralPath $StagedFull -Force -ErrorAction SilentlyContinue } catch {}
+    Start-Process -FilePath $TargetFull -WorkingDirectory $targetDir
+    Write-UpdateLog ('Update applied successfully: ' + $TargetFull)
+    exit 0
+} catch {
+    Write-UpdateLog ('UPDATE FAILED: ' + $_.ToString())
+    try {
+        Add-Type -AssemblyName System.Windows.Forms
+        [System.Windows.Forms.MessageBox]::Show(
+            ('Focus Timerの更新に失敗しました。' + [Environment]::NewLine + [Environment]::NewLine + $_.Exception.Message + [Environment]::NewLine + [Environment]::NewLine + 'ログ：' + $Log),
+            'Focus Timer アップデート',
+            [System.Windows.Forms.MessageBoxButtons]::OK,
+            [System.Windows.Forms.MessageBoxIcon]::Error
+        ) | Out-Null
+    } catch {}
+    exit 1
+}
+'''
