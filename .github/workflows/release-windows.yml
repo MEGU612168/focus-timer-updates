@@ -10,7 +10,7 @@ on:
       release_notes:
         description: "Release notes shown by the in-app updater"
         required: true
-        default: "Pigeon Poker方式の安定版更新へ移行。stable.json、SHA-256検証付きZIP、独立Windows更新ヘルパーで更新。REST時はIndependent Alarmを使用し、F5/F6で操作。"
+        default: "更新方式を根本変更。実行中EXEを上書きせず、バージョン別フォルダに導入してLauncher経由で起動。v43以前は同じ更新ボタンから標準インストーラーへ移行。記録・設定・Independent Alarmを保持。"
 
 concurrency:
   group: focus-timer-windows-release
@@ -205,6 +205,68 @@ jobs:
           if ($proc.ExitCode -ne 0 -or !(Test-Path $selfTest)) { throw "Side-by-side updater self-test failed." }
           $result = Get-Content -LiteralPath $selfTest -Raw | ConvertFrom-Json
           if (!$result.ok -or !$result.side_by_side -or !$result.unicode_path) { throw "Updater helper self-test returned invalid data." }
+
+      - name: Integration-test native helper version switch without replacing a running EXE
+        shell: pwsh
+        run: |
+          $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
+          if (!(Test-Path $csc)) { $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework\v4.0.30319\csc.exe' }
+          $testRoot = Join-Path $env:RUNNER_TEMP 'Focus Timer native side-by-side update test'
+          $oldDir = Join-Path $testRoot 'old app copy'
+          $stageDir = Join-Path $testRoot 'staged update'
+          $installDir = Join-Path $testRoot 'stable install'
+          New-Item -ItemType Directory -Force -Path $oldDir,$stageDir,$installDir | Out-Null
+
+          $fakeSource = Join-Path $testRoot 'FakeFocusTimer.cs'
+          @'
+          using System;
+          using System.Threading;
+          internal static class FakeFocusTimer {
+              private static void Main() { Thread.Sleep(30000); }
+          }
+          '@ | Set-Content -LiteralPath $fakeSource -Encoding utf8
+          $oldExe = Join-Path $oldDir 'FocusTimer.exe'
+          & $csc /nologo /optimize+ /target:winexe /out:$oldExe $fakeSource
+          if ($LASTEXITCODE -ne 0) { throw "Could not compile test FocusTimer.exe." }
+          $stagedExe = Join-Path $stageDir 'FocusTimer.exe'
+          Copy-Item -LiteralPath $oldExe -Destination $stagedExe -Force
+          $appSha = (Get-FileHash -LiteralPath $stagedExe -Algorithm SHA256).Hash.ToLowerInvariant()
+          $launcherSource = (Resolve-Path 'FocusTimerApp\dist\FocusTimerLauncher.exe').Path
+          $launcherSha = (Get-FileHash -LiteralPath $launcherSource -Algorithm SHA256).Hash.ToLowerInvariant()
+
+          $localData = [Environment]::GetFolderPath('LocalApplicationData')
+          $timerDataDir = Join-Path $localData 'FocusTimerUltimatePro'
+          New-Item -ItemType Directory -Force -Path $timerDataDir | Out-Null
+          $timerData = Join-Path $timerDataDir 'simple_timer_data.json'
+          $marker = '{"preserve_me":"existing-focus-timer-record"}'
+          Set-Content -LiteralPath $timerData -Value $marker -Encoding utf8
+
+          $helper = (Resolve-Path 'FocusTimerApp\dist\FocusTimerUpdater.exe').Path
+          $quotedStaged = '"' + $stagedExe + '"'
+          $quotedInstall = '"' + $installDir + '"'
+          $quotedOld = '"' + $oldExe + '"'
+          $quotedLauncher = '"' + $launcherSource + '"'
+          $args = @('--install-update',$quotedStaged,$quotedInstall,'0',$quotedOld,$appSha,$quotedLauncher,$launcherSha,'44.0.99')
+          $apply = Start-Process -FilePath $helper -ArgumentList $args -Wait -PassThru
+          if ($apply.ExitCode -ne 0) { throw "Native side-by-side helper integration failed. Exit=$($apply.ExitCode)" }
+
+          $installedExe = Join-Path $installDir 'versions\44.0.99\FocusTimer.exe'
+          $installedLauncher = Join-Path $installDir 'FocusTimerLauncher.exe'
+          $pointerPath = Join-Path $installDir 'current.json'
+          if (!(Test-Path $installedExe) -or !(Test-Path $installedLauncher) -or !(Test-Path $pointerPath)) {
+            throw "Native helper did not create the versioned install layout."
+          }
+          if ((Get-FileHash -LiteralPath $installedExe -Algorithm SHA256).Hash.ToLowerInvariant() -ne $appSha) {
+            throw "Installed version did not match the staged SHA-256."
+          }
+          $pointer = Get-Content -LiteralPath $pointerPath -Raw | ConvertFrom-Json
+          if ($pointer.version -ne '44.0.99' -or $pointer.sha256 -ne $appSha) {
+            throw "current.json was not switched to the new version."
+          }
+          if ((Get-Content -LiteralPath $timerData -Raw).Trim() -ne $marker) {
+            throw "The existing timer history file was modified by the update helper."
+          }
+          Get-Process -Name 'FocusTimer' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 
       - name: Build stable launcher and prepare current version pointer
         shell: pwsh
