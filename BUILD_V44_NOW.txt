@@ -7,3 +7,5 @@ Build Focus Timer ULTIMATE PRO v44.0.10 from the existing v44.0.9 side-by-side s
 - On pageshow/focus/visibilitychange/online, reconnect and retry synchronization. If old timestamps can no longer be replayed exactly, retain the queue and offer explicit user-confirmed ordered rebase from current time, preserving original timestamps in the server audit.
 - Keep existing 11+ mobile recovery tests, existing mobile replay and ACK safety tests, all timer/goal counter/Independent Alarm F5/F6/graph tests, and side-by-side updater integration tests. Add Python test_mobile_sleep_recovery.py and Node test_mobile_sleep_recovery.js.
 - Build v44.0.10 standard installer, stable payload, launcher, helper and legacy bridge. Preserve %LOCALAPPDATA%\FocusTimerUltimatePro timer data and all previous user records. Run every Windows test before publishing.
+
+Run the final v44.0.10 Windows build with current-process sleep detection and crash-persistent recovery checkpoint verification.
