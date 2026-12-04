@@ -215,7 +215,7 @@ internal static class FocusTimerUpdater
         if (Sha256(launcherTarget) != launcherSha)
             throw new InvalidDataException("インストール後のランチャーSHA-256が一致しません。");
 
-        string relative = Path.GetRelativePath(root, appTarget);
+        string relative = "versions" + Path.DirectorySeparatorChar + versionDir.Substring(Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar).Length + 1) + Path.DirectorySeparatorChar + "FocusTimer.exe";
         WriteCurrentPointer(root, version, relative, expectedSha);
         CreateLauncherShortcuts(launcherTarget, root);
 
