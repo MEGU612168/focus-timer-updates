@@ -186,6 +186,8 @@ internal static class FocusTimerUpdater
         // version fails its startup check.
         if (String.IsNullOrEmpty(oldPointer))
         {
+            if (!File.Exists(currentExe))
+                throw new FileNotFoundException("現在のFocus Timer EXEが見つからないため、旧版バックアップを作成できません。", currentExe);
             string fallbackVersion = "0.0.0";
             string fallbackDir = VersionDirectory(root, fallbackVersion);
             Directory.CreateDirectory(fallbackDir);
@@ -384,6 +386,27 @@ internal static class FocusTimerUpdater
         {
             Log("UPDATE FAILED: "+ex);
             Status(args.Length>8?args[8]:(args.Length>5?args[5]:"unknown"),"failed",ex.Message);
+
+            // If the app had already exited but the new version could not be
+            // installed/launched, reopen the untouched original executable.
+            if (args.Length == 9 && args[0] == "--install-update")
+            {
+                try
+                {
+                    int oldPid = Int32.Parse(args[3]);
+                    string oldExe = Path.GetFullPath(args[4]);
+                    if (File.Exists(oldExe) && WaitForCurrentProcessTree(oldExe, oldPid, 1))
+                    {
+                        ProcessStartInfo restart = new ProcessStartInfo(oldExe);
+                        restart.WorkingDirectory = Path.GetDirectoryName(oldExe);
+                        restart.UseShellExecute = true;
+                        Process.Start(restart);
+                        Log("The untouched previous EXE was restarted after update failure.");
+                    }
+                }
+                catch (Exception restartError) { Log("Previous EXE restart failed: " + restartError); }
+            }
+
             try { System.Windows.Forms.MessageBox.Show(
                 "Focus Timerの更新に失敗しました。\n\n"+ex.Message+"\n\nログ："+LogPath,
                 "Focus Timer アップデート",
