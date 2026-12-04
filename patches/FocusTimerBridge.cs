@@ -32,13 +32,13 @@ internal static class FocusTimerBridge
             {
                 if (resource == null) throw new FileNotFoundException("Embedded setup not found.");
                 if (resource.Length < 1024 * 1024) throw new InvalidDataException("Embedded setup is unexpectedly small.");
-                File.WriteAllText(output, "{\\\"ok\\\":true,\\\"embedded_setup_bytes\\\":" + resource.Length + "}", Encoding.UTF8);
+                File.WriteAllText(output, "{\"ok\":true,\"embedded_setup_bytes\":" + resource.Length + "}", Encoding.UTF8);
             }
             return 0;
         }
         catch (Exception ex)
         {
-            try { File.WriteAllText(output, "{\\\"ok\\\":false,\\\"error\\\":\\\"" + ex.Message.Replace("\\", "/").Replace("\\\"", "'") + "\\\"}", Encoding.UTF8); } catch { }
+            try { File.WriteAllText(output, "{\"ok\":false}", Encoding.UTF8); } catch { }
             return 1;
         }
     }
