@@ -1,1 +1,3 @@
 Build Focus Timer ULTIMATE PRO v44.0.3. Persist lifetime goal_total_count (do not recalculate it from history on startup); increment exactly once when a daily goal is first crossed. Stop in-app updates if another FocusTimer.exe instance is running. Preserve Independent Alarm settings and all data.
+
+Re-run release build after final workflow test-list correction.
