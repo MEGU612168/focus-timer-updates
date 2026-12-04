@@ -55,9 +55,9 @@ internal static class FocusTimerLauncher
             string config = Path.Combine(Root, "current.json");
             if (!File.Exists(config)) throw new FileNotFoundException("current.json is missing.", config);
             string text = File.ReadAllText(config, Encoding.UTF8);
-            Match versionMatch = Regex.Match(text, "\\"version\\"\\s*:\\s*\\"([0-9.]+)\\"");
-            Match pathMatch = Regex.Match(text, "\\"executable\\"\\s*:\\s*\\"([^\\"]+)\\"");
-            Match shaMatch = Regex.Match(text, "\\"sha256\\"\\s*:\\s*\\"([0-9a-f]{64})\\"");
+            Match versionMatch = Regex.Match(text, "\"version\"\\s*:\\s*\"([0-9.]+)\"");
+            Match pathMatch = Regex.Match(text, "\"executable\"\\s*:\\s*\"([^\"]+)\"");
+            Match shaMatch = Regex.Match(text, "\"sha256\"\\s*:\\s*\"([0-9a-f]{64})\"");
             if (!versionMatch.Success || !pathMatch.Success || !shaMatch.Success)
                 throw new InvalidDataException("current.json is invalid.");
             string relative = pathMatch.Groups[1].Value.Replace('/', Path.DirectorySeparatorChar);
@@ -69,13 +69,13 @@ internal static class FocusTimerLauncher
                 throw new InvalidDataException("Executable path escapes the install root.");
             if (!File.Exists(exe)) throw new FileNotFoundException("Installed FocusTimer.exe is missing.", exe);
             if (Sha256(exe) != shaMatch.Groups[1].Value) throw new InvalidDataException("Installed EXE SHA-256 mismatch.");
-            File.WriteAllText(output, "{\\"ok\\":true,\\"version\\":\\"" + versionMatch.Groups[1].Value +
+            File.WriteAllText(output, "{\"ok\":true,\"version\":\"" + versionMatch.Groups[1].Value + "\",\"sha256\":\"" + shaMatch.Groups[1].Value + "\"}", Encoding.UTF8);
                 "\\",\\"sha256\\":\\"" + shaMatch.Groups[1].Value + "\\"}", Encoding.UTF8);
             return 0;
         }
         catch (Exception ex)
         {
-            try { File.WriteAllText(output, "{\\"ok\\":false}", Encoding.UTF8); } catch { }
+            try { File.WriteAllText(output, "{\"ok\":false}", Encoding.UTF8); } catch { }
             return 1;
         }
     }
