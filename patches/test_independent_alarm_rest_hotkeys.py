@@ -23,8 +23,9 @@ class IndependentAlarmRestHotkeyTests(unittest.TestCase):
         self.assertNotIn("stopwatch_on_rest", non_migration_source)
         self.assertNotIn("rest_stopwatch_auto_var", SOURCE)
         self.assertNotIn("toggle_rest_stopwatch_setting", SOURCE)
-        self.assertIn('s.get("independent_alarm_on_rest", s.get("stopwatch_on_rest", True))', migrate)
+        self.assertIn('s.get("independent_alarm_on_rest", True)', migrate)
         self.assertIn('s.pop("stopwatch_on_rest", None)', migrate)
+        self.assertNotIn('s.get("stopwatch_on_rest"', migrate)
 
     def test_f5_hides_independent_alarm_not_stopwatch(self):
         block = SOURCE[SOURCE.index("HOTKEY_CALLBACKS = {"):SOURCE.index("HOTKEY_VIRTUAL_KEYS = {")]
