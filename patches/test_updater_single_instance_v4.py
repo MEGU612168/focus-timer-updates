@@ -8,6 +8,8 @@ class UpdaterSingleInstanceTests(unittest.TestCase):
         self.assertIn("Additional Focus Timer instance detected", script)
         self.assertIn("Close the other Focus Timer window first", script)
         self.assertIn("No files were replaced", script)
+        self.assertIn('Get-CimInstance -ClassName Win32_Process -Filter "Name=\'FocusTimer.exe\'"', script)
+        self.assertNotIn("runningPath", script)
 
     def test_never_terminates_other_instances_automatically(self):
         script = build_powershell_update_script()
