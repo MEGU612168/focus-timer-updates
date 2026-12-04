@@ -1,7 +1,1 @@
-Build Focus Timer ULTIMATE PRO v44.0.7 using the Pigeon Poker stable updater architecture. Preserve Independent Alarm F5/F6 and persistent goal counter. The update button must use stable.json -> base64 ZIP -> SHA-256 and allowlist verification -> independent FocusTimerUpdater.exe helper -> wait for normal app close -> backup -> MoveFileEx apply -> restart. Build helper as native C# Windows EXE (no Python DLL). stable.json must include both legacy direct EXE fields for v44.0.6 bootstrap and new payload/helper fields. Run all tests and helper Unicode-path self-test before publishing.
-
-Retry v44.0.7 after waiting for the GUI-subsystem helper self-test process.
-
-Retry v44.0.7 after fixing the helper self-test path quoting.
-
-Retry v44.0.7 with corrected GitHub Actions expression escaping for manifest and release publication.
+Build Focus Timer ULTIMATE PRO v44.0.8. Standard user-level Inno Setup installs app at %LOCALAPPDATA%\Programs\FocusTimerUltimatePro with immutable versions\44.0.8\FocusTimer.exe, stable FocusTimerLauncher.exe and current.json. Future update button must use SHA-256 verified stable ZIP + native C# helper to write NEW version folder only; never overwrite a running FocusTimer.exe. Helper waits for all FocusTimer.exe processes, atomically updates current.json, refreshes Desktop/Start Menu shortcuts and launches new version. Legacy v43 in-app updater receives FocusTimerBridge.exe with embedded Setup; when old code installs bridge at its old executable path, bridge runs normal setup and launches stable launcher. Preserve %LOCALAPPDATA%\FocusTimerUltimatePro data untouched. Keep REST Independent Alarm F5/F6 and goal count. Build/test the app, helper, launcher, bridge and silent installer on Windows before release.
