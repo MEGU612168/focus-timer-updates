@@ -339,7 +339,7 @@ internal static class FocusTimerUpdater
         catch(Exception ex)
         {
             Log("UPDATE FAILED: "+ex);
-            Status(args.Length>6?args[6]:"unknown","failed",ex.Message);
+            Status(args.Length>8?args[8]:(args.Length>5?args[5]:"unknown"),"failed",ex.Message);
             try { System.Windows.Forms.MessageBox.Show(
                 "Focus Timerの更新に失敗しました。\n\n"+ex.Message+"\n\nログ："+LogPath,
                 "Focus Timer アップデート",
