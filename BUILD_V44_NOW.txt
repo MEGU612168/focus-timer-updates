@@ -15,3 +15,5 @@ Retry v44.0.10 after fixing the mobile recovery patcher syntax; include current-
 Final v44.0.10 validation after checkpoint marker save, retry-on-save-failure, current-process sleep detection, and crash/relaunch recovery test updates. Build and publish only if all Windows steps pass.
 
 Retry final v44.0.10 Windows build after removing the duplicate rollback patch step; verify every mobile sleep/wake recovery test before release.
+
+Final v44.0.10 retry: updated replay harness globals, adjusted obsolete updater assertions, and consolidated mobile queue recovery coverage in the revisioned dual-journal test.
