@@ -174,8 +174,21 @@ def _validate_manifest(raw: bytes) -> dict[str, Any]:
         raise UpdateError("独立更新ヘルパーのURLが信頼済み配布元ではありません。")
     helper_sha = str(manifest.get("updater_helper_sha256", "")).lower()
     exe_sha = str(manifest.get("exe_sha256", "")).lower()
-    if not _SHA_RE.fullmatch(helper_sha) or not _SHA_RE.fullmatch(exe_sha):
-        raise UpdateError("ヘルパーまたはアプリEXEのSHA-256が不正です。")
+    launcher_url = str(manifest.get("launcher_download_url", "")).strip()
+    launcher_parsed = urllib.parse.urlparse(launcher_url)
+    if (
+        not launcher_url.startswith(HELPER_PREFIX)
+        or launcher_parsed.scheme != "https"
+        or launcher_parsed.hostname != "github.com"
+    ):
+        raise UpdateError("ランチャーのURLが信頼済み配布元ではありません。")
+    launcher_sha = str(manifest.get("launcher_sha256", "")).lower()
+    if (
+        not _SHA_RE.fullmatch(helper_sha)
+        or not _SHA_RE.fullmatch(exe_sha)
+        or not _SHA_RE.fullmatch(launcher_sha)
+    ):
+        raise UpdateError("ヘルパー、ランチャーまたはアプリEXEのSHA-256が不正です。")
 
     return {
         **manifest,
@@ -186,6 +199,8 @@ def _validate_manifest(raw: bytes) -> dict[str, Any]:
         "updater_helper_url": helper_url,
         "updater_helper_sha256": helper_sha,
         "exe_sha256": exe_sha,
+        "launcher_download_url": launcher_url,
+        "launcher_sha256": launcher_sha,
         "release_notes": str(manifest.get("release_notes", ""))[:4000],
     }
 
@@ -288,6 +303,31 @@ def _ensure_helper(manifest: dict[str, Any]) -> Path:
     return helper
 
 
+def _ensure_launcher(manifest: dict[str, Any]) -> Path:
+    updater_dir = _data_root() / "updater"
+    updater_dir.mkdir(parents=True, exist_ok=True)
+    launcher = updater_dir / "FocusTimerLauncher.exe"
+    if launcher.is_file():
+        try:
+            if _file_sha256(launcher) == manifest["launcher_sha256"]:
+                return launcher
+        except OSError:
+            pass
+    raw = _https_get(manifest["launcher_download_url"], max_bytes=12 * 1024 * 1024, timeout=60)
+    if raw[:2] != b"MZ" or hashlib.sha256(raw).hexdigest() != manifest["launcher_sha256"]:
+        raise UpdateError("Focus Timerランチャーの検証に失敗しました。")
+    temp = launcher.with_suffix(".download")
+    try:
+        with temp.open("wb") as stream:
+            stream.write(raw)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temp, launcher)
+    finally:
+        temp.unlink(missing_ok=True)
+    return launcher
+
+
 def start_update_check(
     app_root: str | os.PathLike[str],
     app_pid: int,
@@ -321,6 +361,7 @@ def start_update_check(
             stage_dir = update_dir / "stage"
             staged_exe = _validate_and_stage(payload, manifest, stage_dir)
             helper = _ensure_helper(manifest)
+            launcher = _ensure_launcher(manifest)
             install_root = _install_root()
 
             args = [
@@ -331,6 +372,8 @@ def start_update_check(
                 str(int(app_pid)),
                 str(current_exe),
                 manifest["exe_sha256"],
+                str(launcher),
+                manifest["launcher_sha256"],
                 remote,
             ]
             flags = 0
