@@ -1,7 +1,7 @@
 {
   "app_id": "FocusTimerUltimatePro",
-  "version": "44.0.1",
-  "download_url": "https://github.com/MEGU612168/focus-timer-updates/releases/download/v44.0.1/FocusTimer.exe",
-  "sha256": "cd92efcf83a69a5ef9b93ddb9b8e6a28da575325845fb6eadb85b1f34b0bb6e0",
+  "version": "44.0.2",
+  "download_url": "https://github.com/MEGU612168/focus-timer-updates/releases/download/v44.0.2/FocusTimer.exe",
+  "sha256": "6bdc340dd8c51f2071d8eea77428653f4391fccb3ce3e1cef29cc59b36e468ab",
   "release_notes": "更新前の記録保存、残存プロセス終了待ち、バックアップ付きEXE差し替えを修正。"
 }
