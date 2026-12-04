@@ -180,7 +180,7 @@ internal static class FocusTimerUpdater
             start.UseShellExecute = true;
             Process launched = Process.Start(start);
             if (launched == null) throw new InvalidOperationException("Windows did not start the updated Focus Timer.");
-            if (!launched.WaitForExit(5000))
+            if (!launched.WaitForExit(12000))
             {
                 Log("Update v" + version + " launched and remained running.");
                 WriteStatus(version, "success", "Updated Focus Timer launched; SHA-256 verified.");
