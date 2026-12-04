@@ -1,4 +1,4 @@
-name: Build Focus Timer confirmed-source recovery v3
+name: Build Focus Timer native recovery installer v4
 
 on:
   push:
@@ -14,7 +14,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  build-recovery:
+  build-recovery-installer:
     runs-on: windows-latest
     steps:
       - name: Checkout
@@ -25,33 +25,88 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Install confirmed-source recovery code
+      - name: Copy recovery source and tests
         shell: pwsh
         run: |
-          Copy-Item -LiteralPath 'patches/repair_focus_timer_confirmed_source_v3.py' -Destination 'repair_focus_timer.py' -Force
-          Copy-Item -LiteralPath 'patches/test_repair_confirmed_source_v3.py' -Destination 'test_repair_confirmed_source_v3.py' -Force
+          Copy-Item -LiteralPath 'patches/repair_focus_timer_recovery_v4.py' -Destination 'repair_focus_timer.py' -Force
+          Copy-Item -LiteralPath 'patches/test_repair_recovery_v4.py' -Destination 'test_repair_recovery_v4.py' -Force
 
-      - name: Verify exact-source selection, alarm preservation, and multi-window safety
+      - name: Verify source and recovery selection
         shell: pwsh
         run: |
-          python -m py_compile repair_focus_timer.py test_repair_confirmed_source_v3.py test_repair_focus_timer.py
-          python test_repair_confirmed_source_v3.py
-          python test_repair_focus_timer.py
-          python -c "import repair_focus_timer; print('Recovery tool import OK')"
+          python -m py_compile repair_focus_timer.py test_repair_recovery_v4.py
+          python test_repair_recovery_v4.py
+          python -c "import repair_focus_timer; print('Python source import OK')"
 
-      - name: Build standalone recovery tool
+      - name: Install PyInstaller
         shell: pwsh
         run: |
           python -m pip install --upgrade pip pyinstaller
-          python -m PyInstaller --noconfirm --clean --onefile --windowed --name "FocusTimer_Recovery_v3" repair_focus_timer.py
-          if (!(Test-Path 'dist\FocusTimer_Recovery_v3.exe')) { throw "FocusTimer_Recovery_v3.exe build failed." }
 
-      - name: Attach v3 recovery tool to v44.0.3 release
+      - name: Build onedir executable (no _MEI temp extraction)
+        shell: pwsh
+        run: |
+          python -m PyInstaller --noconfirm --clean --onedir --windowed --name "FocusTimer_Recovery" --distpath dist --workpath build repair_focus_timer.py
+          $appDir = Resolve-Path 'dist\FocusTimer_Recovery'
+          $exe = Join-Path $appDir 'FocusTimer_Recovery.exe'
+          if (!(Test-Path $exe)) { throw "Recovery executable missing." }
+          $dlls = @(Get-ChildItem -LiteralPath $appDir -Filter 'python312.dll' -Recurse)
+          if ($dlls.Count -ne 1) { throw "Expected exactly one bundled python312.dll; found $($dlls.Count)." }
+
+      - name: Smoke-test the frozen executable itself
+        shell: pwsh
+        run: |
+          $exe = (Resolve-Path 'dist\FocusTimer_Recovery\FocusTimer_Recovery.exe').Path
+          $proc = Start-Process -FilePath $exe -ArgumentList '--self-test' -Wait -PassThru
+          if ($proc.ExitCode -ne 0) { throw "Frozen recovery executable failed to start. Exit=$($proc.ExitCode)" }
+          $resultPath = Join-Path (Split-Path $exe) 'recovery_self_test.json'
+          if (!(Test-Path $resultPath)) { throw "Frozen runtime self-test did not create a result." }
+          $result = Get-Content -LiteralPath $resultPath -Raw | ConvertFrom-Json
+          if (!$result.ok -or !$result.frozen -or $result.validated_manifest_version -ne '44.0.6') {
+            throw "Frozen recovery executable self-test failed: $($result | ConvertTo-Json -Compress)"
+          }
+
+      - name: Install Inno Setup
+        shell: pwsh
+        run: |
+          choco install innosetup --yes --no-progress
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup installation failed." }
+          $programFilesX86 = [Environment]::GetEnvironmentVariable('ProgramFiles(x86)')
+          $iscc = Join-Path $programFilesX86 'Inno Setup 6\ISCC.exe'
+          if (!(Test-Path $iscc)) { throw "Inno Setup compiler was not found." }
+
+      - name: Build native Windows installer
+        shell: pwsh
+        run: |
+          $programFilesX86 = [Environment]::GetEnvironmentVariable('ProgramFiles(x86)')
+          $iscc = Join-Path $programFilesX86 'Inno Setup 6\ISCC.exe'
+          & $iscc 'FocusTimer_Recovery_v4.iss'
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup compiler failed." }
+          if (!(Test-Path 'installer_output\FocusTimer_Recovery_Setup_v4.exe')) { throw "Setup EXE missing." }
+
+      - name: Test installer extraction and installed runtime
+        shell: pwsh
+        run: |
+          $setup = (Resolve-Path 'installer_output\FocusTimer_Recovery_Setup_v4.exe').Path
+          $installDir = Join-Path $env:RUNNER_TEMP 'Focus Timer Recovery Install Test'
+          $args = '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR="' + $installDir + '"'
+          $proc = Start-Process -FilePath $setup -ArgumentList $args -Wait -PassThru
+          if ($proc.ExitCode -ne 0) { throw "Recovery installer test failed. Exit=$($proc.ExitCode)" }
+          $installedExe = Join-Path $installDir 'FocusTimer_Recovery.exe'
+          if (!(Test-Path $installedExe)) { throw "Installed recovery executable is missing." }
+          $installed = Start-Process -FilePath $installedExe -ArgumentList '--self-test' -Wait -PassThru
+          if ($installed.ExitCode -ne 0) { throw "Installed recovery executable failed to load Python runtime." }
+          $installedResult = Join-Path $installDir 'recovery_self_test.json'
+          if (!(Test-Path $installedResult)) { throw "Installed runtime self-test result missing." }
+          $final = Get-Content -LiteralPath $installedResult -Raw | ConvertFrom-Json
+          if (!$final.ok -or !$final.frozen) { throw "Installed executable runtime self-test failed." }
+
+      - name: Upload recovery installer to v44.0.6 release
         shell: pwsh
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: \${{ github.token }}
         run: |
-          gh release view v44.0.3
-          if ($LASTEXITCODE -ne 0) { throw "Target release v44.0.3 does not exist." }
-          gh release upload v44.0.3 dist\FocusTimer_Recovery_v3.exe --clobber
-          if ($LASTEXITCODE -ne 0) { throw "Recovery v3 upload failed." }
+          gh release view v44.0.6
+          if ($LASTEXITCODE -ne 0) { throw "Release v44.0.6 does not exist." }
+          gh release upload v44.0.6 installer_output\FocusTimer_Recovery_Setup_v4.exe --clobber
+          if ($LASTEXITCODE -ne 0) { throw "Recovery installer upload failed." }
