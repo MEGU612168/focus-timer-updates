@@ -1,0 +1,94 @@
+def build_powershell_update_script() -> str:
+    return r'''param(
+    [Parameter(Mandatory=$true)][int]$PidToWait,
+    [Parameter(Mandatory=$true)][string]$Target,
+    [Parameter(Mandatory=$true)][string]$Staged,
+    [Parameter(Mandatory=$true)][string]$Backup
+)
+$ErrorActionPreference = 'Stop'
+$Log = Join-Path $env:LOCALAPPDATA 'FocusTimerUltimatePro\update.log'
+function Write-UpdateLog([string]$Message) {
+    try {
+        New-Item -ItemType Directory -Path (Split-Path -Parent $Log) -Force | Out-Null
+        (Get-Date -Format o) + ' ' + $Message | Out-File -LiteralPath $Log -Append -Encoding utf8
+    } catch {}
+}
+function Get-TargetProcessIds {
+    $ids = @()
+    $running = @(Get-CimInstance -ClassName Win32_Process -Filter "Name='FocusTimer.exe'" -ErrorAction Stop)
+    foreach ($proc in $running) {
+        if (!$proc.ExecutablePath) { continue }
+        try { $runningPath = [System.IO.Path]::GetFullPath([string]$proc.ExecutablePath) } catch { continue }
+        if ([string]::Equals($runningPath, $TargetFull, [System.StringComparison]::OrdinalIgnoreCase)) {
+            $ids += [int]$proc.ProcessId
+        }
+    }
+    if (Get-Process -Id $PidToWait -ErrorAction SilentlyContinue) {
+        $ids += $PidToWait
+    }
+    return @($ids | Sort-Object -Unique)
+}
+try {
+    $TargetFull = [System.IO.Path]::GetFullPath($Target)
+    $StagedFull = [System.IO.Path]::GetFullPath($Staged)
+    $BackupFull = [System.IO.Path]::GetFullPath($Backup)
+    if (!(Test-Path -LiteralPath $StagedFull -PathType Leaf)) { throw 'Staged update file is missing.' }
+    if (!(Test-Path -LiteralPath $TargetFull -PathType Leaf)) { throw 'Current application file is missing.' }
+    if ([string]::Equals($TargetFull, $StagedFull, [System.StringComparison]::OrdinalIgnoreCase)) { throw 'Staged file is the running application.' }
+
+    Write-UpdateLog ('Waiting for initiating application PID ' + $PidToWait)
+    $graceDeadline = [DateTime]::UtcNow.AddSeconds(25)
+    while (Get-Process -Id $PidToWait -ErrorAction SilentlyContinue) {
+        if ([DateTime]::UtcNow -ge $graceDeadline) {
+            throw 'The initiating Focus Timer did not exit normally. No files were replaced.'
+        }
+        Start-Sleep -Milliseconds 250
+    }
+
+    # Never close another Focus Timer instance automatically. Multiple instances
+    # can hold conflicting in-memory timer snapshots and overwrite each other.
+    Start-Sleep -Seconds 2
+    $otherIds = @(Get-TargetProcessIds | Where-Object { $_ -ne $PID })
+    if ($otherIds.Count -gt 0) {
+        throw ('Additional Focus Timer instance detected (PID(s): ' + ($otherIds -join ', ') +
+            '). Close the other Focus Timer window first, then press Check for Updates again. No files were replaced.')
+    }
+
+    $targetDir = Split-Path -Parent $TargetFull
+    $replaceTemp = Join-Path $targetDir ('.FocusTimer.update.' + $PID + '.tmp')
+    $lastError = ''
+    $replaced = $false
+    for ($attempt = 1; $attempt -le 25; $attempt++) {
+        try {
+            Copy-Item -LiteralPath $TargetFull -Destination $BackupFull -Force
+            [System.IO.File]::Copy($StagedFull, $replaceTemp, $true)
+            [System.IO.File]::Replace($replaceTemp, $TargetFull, $null, $true)
+            $replaced = $true
+            break
+        } catch {
+            $lastError = $_.Exception.Message
+            try { if (Test-Path -LiteralPath $replaceTemp) { Remove-Item -LiteralPath $replaceTemp -Force } } catch {}
+            Write-UpdateLog ('Replace attempt ' + $attempt + ' failed: ' + $lastError)
+            Start-Sleep -Milliseconds 500
+        }
+    }
+    if (!$replaced) { throw ('Could not replace the executable after 25 attempts: ' + $lastError) }
+
+    try { Remove-Item -LiteralPath $StagedFull -Force -ErrorAction SilentlyContinue } catch {}
+    Start-Process -FilePath $TargetFull -WorkingDirectory $targetDir
+    Write-UpdateLog ('Update applied successfully: ' + $TargetFull)
+    exit 0
+} catch {
+    Write-UpdateLog ('UPDATE FAILED: ' + $_.ToString())
+    try {
+        Add-Type -AssemblyName System.Windows.Forms
+        [System.Windows.Forms.MessageBox]::Show(
+            ('Focus Timerの更新に失敗しました。' + [Environment]::NewLine + [Environment]::NewLine + $_.Exception.Message + [Environment]::NewLine + [Environment]::NewLine + 'ログ：' + $Log),
+            'Focus Timer アップデート',
+            [System.Windows.Forms.MessageBoxButtons]::OK,
+            [System.Windows.Forms.MessageBoxIcon]::Error
+        ) | Out-Null
+    } catch {}
+    exit 1
+}
+'''
