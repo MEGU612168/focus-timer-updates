@@ -120,4 +120,4 @@ print(json.dumps({
     "payload_b64_size": payload_b64_path.stat().st_size,
     "payload_path": str(payload_b64_path.relative_to(ROOT)),
     "manifest": manifest,
-}, ensure_ascii=False, indent=2))
+}, ensure_ascii=True, indent=2))
