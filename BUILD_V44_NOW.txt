@@ -9,3 +9,5 @@ Build Focus Timer ULTIMATE PRO v44.0.10 from the existing v44.0.9 side-by-side s
 - Build v44.0.10 standard installer, stable payload, launcher, helper and legacy bridge. Preserve %LOCALAPPDATA%\FocusTimerUltimatePro timer data and all previous user records. Run every Windows test before publishing.
 
 Run the final v44.0.10 Windows build with current-process sleep detection and crash-persistent recovery checkpoint verification.
+
+Retry v44.0.10 after fixing the mobile recovery patcher syntax; include current-process sleep detection and crash-persistent checkpoint restoration.
