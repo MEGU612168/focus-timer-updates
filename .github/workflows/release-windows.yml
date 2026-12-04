@@ -10,7 +10,7 @@ on:
       release_notes:
         description: "Release notes shown by the in-app updater"
         required: true
-        default: "EXE差し替えをFile.Replaceから同一フォルダ内のFile.Move方式へ変更。失敗時は旧EXEを復元。全FocusTimer.exeの複数起動を検出。目標達成累計の保持も修正。"
+        default: "REST時の自動表示をストップウォッチからIndependent Alarmへ変更。F5でIndependent Alarmを隠す（カウントダウン継続）、F6でREST時の自動表示をON/OFF。ストップウォッチはREST時に自動表示しない。設定は保存。"
 
 concurrency:
   group: focus-timer-windows-release
@@ -110,12 +110,22 @@ jobs:
           Copy-Item -LiteralPath 'patches/test_updater_single_instance_v4.py' -Destination 'FocusTimerApp\test_update_process_exit.py' -Force
           Copy-Item -LiteralPath 'patches/test_update_file_move_integration.py' -Destination 'FocusTimerApp\test_update_file_move_integration.py' -Force
 
+      - name: Apply v44.0.5 Independent Alarm REST and F5/F6 behavior
+        shell: pwsh
+        run: |
+          python patches/apply_v44_0_5_patch.py
+          $source = Get-Content 'FocusTimerApp\FocusTimer.py' -Raw
+          if ($source -notmatch 'APP_VERSION\s*=\s*"44\.0\.5"') { throw "v44.0.5 patch was not applied." }
+          if ($source -notmatch '5: hide_alarm_window') { throw "F5 Independent Alarm binding is missing." }
+          if ($source -notmatch '6: toggle_rest_alarm_setting') { throw "F6 Independent Alarm binding is missing." }
+          Copy-Item -LiteralPath 'patches/test_independent_alarm_rest_hotkeys.py' -Destination 'FocusTimerApp\test_independent_alarm_rest_hotkeys.py' -Force
+
       - name: Run verification tests
         shell: pwsh
         working-directory: FocusTimerApp
         run: |
           python -m pip install --upgrade pip pyinstaller
-          python -m py_compile FocusTimer.py focus_timer_updater.py test_rest_seconds.py test_rest_stopwatch_hotkeys.py test_mobile_replay.py test_app_data_migration.py test_app_update.py test_goal_total_count.py test_update_process_exit.py test_update_file_move_integration.py
+          python -m py_compile FocusTimer.py focus_timer_updater.py test_rest_seconds.py test_rest_stopwatch_hotkeys.py test_mobile_replay.py test_app_data_migration.py test_app_update.py test_goal_total_count.py test_update_process_exit.py test_update_file_move_integration.py test_independent_alarm_rest_hotkeys.py
           python test_rest_seconds.py
           python test_rest_stopwatch_hotkeys.py
           python test_mobile_replay.py
@@ -124,6 +134,7 @@ jobs:
           python test_goal_total_count.py
           python test_update_process_exit.py
           python test_update_file_move_integration.py
+          python test_independent_alarm_rest_hotkeys.py
           node test_mobile_js_queue.js
           node test_mobile_sync_safety.js
 
@@ -163,7 +174,7 @@ jobs:
           $sha256 = (Get-FileHash -LiteralPath $asset -Algorithm SHA256).Hash.ToLowerInvariant()
           $downloadUrl = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$tag/FocusTimer.exe"
           $notes = $env:RELEASE_NOTES
-          if ([string]::IsNullOrWhiteSpace($notes)) { $notes = "EXE差し替えをFile.Replaceから同一フォルダ内のFile.Move方式へ変更。失敗時は旧EXEを復元。全FocusTimer.exeの複数起動を検出。目標達成累計の保持も修正。" }
+          if ([string]::IsNullOrWhiteSpace($notes)) { $notes = "REST時の自動表示をストップウォッチからIndependent Alarmへ変更。F5でIndependent Alarmを隠す（カウントダウン継続）、F6でREST時の自動表示をON/OFF。ストップウォッチはREST時に自動表示しない。設定は保存。" }
           $manifest = [ordered]@{
             app_id = 'FocusTimerUltimatePro'
             version = $version
