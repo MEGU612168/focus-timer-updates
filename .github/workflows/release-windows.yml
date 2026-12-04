@@ -10,7 +10,7 @@ on:
       release_notes:
         description: "Release notes shown by the in-app updater"
         required: true
-        default: "目標達成累計を起動時の履歴再集計で上書きしない。達成時だけ1回加算。複数起動中は競合防止のため更新を中止。"
+        default: "EXE差し替えをFile.Replaceから同一フォルダ内のFile.Move方式へ変更。失敗時は旧EXEを復元。全FocusTimer.exeの複数起動を検出。目標達成累計の保持も修正。"
 
 concurrency:
   group: focus-timer-windows-release
@@ -100,12 +100,22 @@ jobs:
           Copy-Item -LiteralPath 'patches/test_goal_total_count.py' -Destination 'FocusTimerApp\test_goal_total_count.py' -Force
           Copy-Item -LiteralPath 'patches/test_updater_single_instance.py' -Destination 'FocusTimerApp\test_update_process_exit.py' -Force
 
+      - name: Apply v44.0.4 path-safe updater
+        shell: pwsh
+        run: |
+          python patches/apply_v44_0_4_patch.py
+          $source = Get-Content 'FocusTimerApp\FocusTimer.py' -Raw
+          if ($source -notmatch 'APP_VERSION\s*=\s*"44\.0\.4"') { throw "v44.0.4 patch was not applied." }
+          if ($source -notmatch 'APP_VERSION\s*=\s*"44\.0\.4"') { throw "Version check failed." }
+          Copy-Item -LiteralPath 'patches/test_updater_single_instance_v4.py' -Destination 'FocusTimerApp\test_update_process_exit.py' -Force
+          Copy-Item -LiteralPath 'patches/test_update_file_move_integration.py' -Destination 'FocusTimerApp\test_update_file_move_integration.py' -Force
+
       - name: Run verification tests
         shell: pwsh
         working-directory: FocusTimerApp
         run: |
           python -m pip install --upgrade pip pyinstaller
-          python -m py_compile FocusTimer.py focus_timer_updater.py test_rest_seconds.py test_rest_stopwatch_hotkeys.py test_mobile_replay.py test_app_data_migration.py test_app_update.py test_goal_total_count.py test_update_process_exit.py
+          python -m py_compile FocusTimer.py focus_timer_updater.py test_rest_seconds.py test_rest_stopwatch_hotkeys.py test_mobile_replay.py test_app_data_migration.py test_app_update.py test_goal_total_count.py test_update_process_exit.py test_update_file_move_integration.py
           python test_rest_seconds.py
           python test_rest_stopwatch_hotkeys.py
           python test_mobile_replay.py
@@ -113,6 +123,7 @@ jobs:
           python test_app_update.py
           python test_goal_total_count.py
           python test_update_process_exit.py
+          python test_update_file_move_integration.py
           node test_mobile_js_queue.js
           node test_mobile_sync_safety.js
 
@@ -152,7 +163,7 @@ jobs:
           $sha256 = (Get-FileHash -LiteralPath $asset -Algorithm SHA256).Hash.ToLowerInvariant()
           $downloadUrl = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$tag/FocusTimer.exe"
           $notes = $env:RELEASE_NOTES
-          if ([string]::IsNullOrWhiteSpace($notes)) { $notes = "目標達成累計を起動時の履歴再集計で上書きしない。達成時だけ1回加算。複数起動中は競合防止のため更新を中止し、バックアップ後にEXEを差し替える。" }
+          if ([string]::IsNullOrWhiteSpace($notes)) { $notes = "EXE差し替えをFile.Replaceから同一フォルダ内のFile.Move方式へ変更。失敗時は旧EXEを復元。全FocusTimer.exeの複数起動を検出。目標達成累計の保持も修正。" }
           $manifest = [ordered]@{
             app_id = 'FocusTimerUltimatePro'
             version = $version
