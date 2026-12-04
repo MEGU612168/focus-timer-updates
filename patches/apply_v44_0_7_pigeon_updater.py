@@ -10,6 +10,7 @@ if not updater_source.is_file():
     raise SystemExit("Pigeon-style updater source is missing.")
 shutil.copy2(updater_source, APP / "focus_timer_update_channel.py")
 shutil.copy2(PATCHES / "test_focus_timer_pigeon_updater.py", APP / "test_focus_timer_pigeon_updater.py")
+shutil.copy2(PATCHES / "test_stable_update_contract.py", APP / "test_stable_update_contract.py")
 
 app_path = APP / "FocusTimer.py"
 source = app_path.read_text(encoding="utf-8")
