@@ -194,7 +194,7 @@ jobs:
           & $csc /nologo /optimize+ /target:winexe /out:FocusTimerApp\dist\FocusTimerUpdater.exe /reference:System.dll /reference:System.Core.dll patches\FocusTimerUpdater.cs
           if ($LASTEXITCODE -ne 0) { throw "FocusTimerUpdater.exe compilation failed." }
           $helper = (Resolve-Path 'FocusTimerApp\dist\FocusTimerUpdater.exe').Path
-          $selfTest = Join-Path $env:RUNNER_TEMP 'Focus Timer updater self test 自己診断.json'
+          $selfTest = Join-Path $env:RUNNER_TEMP 'ft-updater-selftest.json'
           $selfTestProcess = Start-Process -FilePath $helper -ArgumentList @('--self-test', $selfTest) -Wait -PassThru
           if ($selfTestProcess.ExitCode -ne 0) { throw "Native updater self-test failed. Exit=$($selfTestProcess.ExitCode)" }
           if (!(Test-Path $selfTest)) { throw "Native updater self-test result is missing." }
