@@ -1,9 +1,1 @@
-Rebuild FocusTimer_Repair.exe with legacy JSON discovery and history/settings recovery. Do not install if no valid saved data is found.
-
-Publish the recovery-first executable as FocusTimer_Recovery.exe to avoid cached older repair downloads.
-
-Rebuild recovery tool with blank-data guard.
-
-Build FocusTimer_Recovery_v2.exe. Select exact confirmed 03:13:40 and goal_total_count 11 source; preserve independent alarm presets. Upload to v44.0.2.
-
-Build and publish FocusTimer_Recovery_v2.exe after test updates.
+Build FocusTimer_Recovery_v2.exe. Select the user's confirmed source: calendar_study nearest 03:13:40 with goal_total_count exactly 11. Restore the selected JSON without merging any other instance; preserve settings.alarm_times. Upload to v44.0.2.
