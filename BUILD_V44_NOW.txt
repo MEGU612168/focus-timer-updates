@@ -1,2 +1,1 @@
-Build Focus Timer ULTIMATE PRO v44.0.2 with graceful multi-instance in-app updater.
-Builder archive SHA-256: 5ded04a97ac3d3b19fc0d78513743e7782e37643b37c1a7c4ab592be67ef71ca
+Build Focus Timer ULTIMATE PRO v44.0.3. Persist lifetime goal_total_count (do not recalculate it from history on startup); increment exactly once when a daily goal is first crossed. Stop in-app updates if another FocusTimer.exe instance is running. Preserve Independent Alarm settings and all data.
