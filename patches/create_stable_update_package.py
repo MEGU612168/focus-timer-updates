@@ -97,6 +97,8 @@ manifest = {
     "exe_sha256": exe_sha,
     "updater_helper_url": helper_url,
     "updater_helper_sha256": helper_sha,
+    "launcher_download_url": launcher_url,
+    "launcher_sha256": launcher_sha,
     # Separate standard installer/launcher assets.
     "setup_download_url": setup_url,
     "setup_sha256": setup_sha,
