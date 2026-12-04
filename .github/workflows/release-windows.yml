@@ -118,7 +118,9 @@ jobs:
           if ($source -notmatch 'APP_VERSION\s*=\s*"44\.0\.5"') { throw "v44.0.5 patch was not applied." }
           if ($source -notmatch '5: hide_alarm_window') { throw "F5 Independent Alarm binding is missing." }
           if ($source -notmatch '6: toggle_rest_alarm_setting') { throw "F6 Independent Alarm binding is missing." }
-          Copy-Item -LiteralPath 'patches/test_independent_alarm_rest_hotkeys.py test_verified_updater.py test_verified_updater_integration.py' -Destination 'FocusTimerApp\test_independent_alarm_rest_hotkeys.py' -Force
+          Copy-Item -LiteralPath 'patches/test_independent_alarm_rest_hotkeys.py' -Destination 'FocusTimerApp\test_independent_alarm_rest_hotkeys.py' -Force
+          Copy-Item -LiteralPath 'patches/test_verified_updater.py' -Destination 'FocusTimerApp\test_verified_updater.py' -Force
+          Copy-Item -LiteralPath 'patches/test_verified_updater_integration.py' -Destination 'FocusTimerApp\test_verified_updater_integration.py' -Force
 
       - name: Apply v44.0.6 verified in-app updater
         shell: pwsh
