@@ -10,3 +10,5 @@ Build Focus Timer ULTIMATE PRO v44.0.8 as the permanent side-by-side root fix.
 - Publish only after every test succeeds. stable.json legacy download_url/sha256 must point to the native FocusTimerBridge.exe and its exact SHA-256, never the app EXE.
 
 Retry v44.0.8 Windows build after importing CharSet namespace in native updater helper.
+
+Re-run v44.0.8 after cleaning up the isolated Inno test install before testing the legacy bridge's clean first-time setup.
