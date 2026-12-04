@@ -3,5 +3,5 @@
   "version": "44.0.0",
   "download_url": "https://github.com/MEGU612168/focus-timer-updates/releases/download/v44.0.0/FocusTimer.exe",
   "sha256": "9f1e75598ddd2576a944b9a76f5b26b52823ffaf1ab732c2f8e5c535f101042a",
-  "release_notes": "Focus Timer update 44.0.0"
+  "release_notes": "RESTの秒数表示修正。REST中ストップウォッチ自動表示のON/OFF（F6）、ストップウォッチ非表示（F5）。スマホのオフライン操作を押下時刻順に復元。既存の記録・設定を保持。"
 }
