@@ -10,7 +10,7 @@ on:
       release_notes:
         description: "Release notes shown by the in-app updater"
         required: true
-        default: "History内のグラフボタンを上部右端へ移動。TOPボタンの反対側から直接開けます。履歴・設定・更新方式は維持。"
+        default: "PCスリープ復帰後のスマホ未同期操作を保持し、同期完了までPC精算を保留。スマホ操作キューの二重保存・ログ書き出し・記録順の復旧・同期前PCデータの自動バックアップを追加。既存履歴・設定を維持。"
 
 concurrency:
   group: focus-timer-windows-release-side-by-side-v3
@@ -161,12 +161,25 @@ jobs:
           if ($source -notmatch 'text="グラフ"') { throw "Graph shortcut is missing." }
           if ($source -match 'title_row,\s*text="グラフ"') { throw "Old History graph button remains." }
 
+      - name: Apply v44.0.10 mobile sleep/wake recovery
+        shell: pwsh
+        run: |
+          python patches/apply_v44_0_10_mobile_recovery.py
+          Copy-Item -LiteralPath 'patches/test_mobile_sleep_recovery.py' -Destination 'FocusTimerApp\test_mobile_sleep_recovery.py' -Force
+          Copy-Item -LiteralPath 'patches/test_mobile_sleep_recovery.js' -Destination 'FocusTimerApp\test_mobile_sleep_recovery.js' -Force
+          $source = Get-Content 'FocusTimerApp\FocusTimer.py' -Raw
+          if ($source -notmatch 'APP_VERSION\s*=\s*"44\.0\.10"') { throw "v44.0.10 patch was not applied." }
+          if ($source -match 'MOBILE_RECOVERY_GRACE_SECONDS|_mobile_recovery_deadline_perf') { throw "Fixed mobile recovery expiry remains." }
+          if ($source -notmatch '_ensure_mobile_recovery_checkpoint') { throw "Pre-sync checkpoint is missing." }
+          if ($source -notmatch 'QUEUE_BACKUP_KEY') { throw "Mobile dual queue journal is missing." }
+          if ($source -notmatch 'function rebaseQueuedActions') { throw "Explicit mobile queue recovery is missing." }
+
       - name: Run application and updater tests
         shell: pwsh
         working-directory: FocusTimerApp
         run: |
           python -m pip install --upgrade pip pyinstaller
-          python -m py_compile FocusTimer.py focus_timer_updater.py focus_timer_update_channel.py test_rest_seconds.py test_rest_stopwatch_hotkeys.py test_mobile_replay.py test_app_data_migration.py test_app_update.py test_goal_total_count.py test_update_process_exit.py test_update_file_move_integration.py test_independent_alarm_rest_hotkeys.py test_verified_updater.py test_verified_updater_integration.py test_focus_timer_side_by_side.py test_focus_timer_graph_button.py
+          python -m py_compile FocusTimer.py focus_timer_updater.py focus_timer_update_channel.py test_rest_seconds.py test_rest_stopwatch_hotkeys.py test_mobile_replay.py test_app_data_migration.py test_app_update.py test_goal_total_count.py test_update_process_exit.py test_update_file_move_integration.py test_independent_alarm_rest_hotkeys.py test_verified_updater.py test_verified_updater_integration.py test_focus_timer_side_by_side.py test_focus_timer_graph_button.py test_mobile_sleep_recovery.py
           python test_rest_seconds.py
           python test_rest_stopwatch_hotkeys.py
           python test_mobile_replay.py
@@ -180,6 +193,8 @@ jobs:
           python test_verified_updater_integration.py
           python test_focus_timer_side_by_side.py
           python test_focus_timer_graph_button.py
+          python test_mobile_sleep_recovery.py
+          node test_mobile_sleep_recovery.js
           node test_mobile_js_queue.js
           node test_mobile_sync_safety.js
 
@@ -234,8 +249,8 @@ jobs:
 
           $app = (Resolve-Path 'FocusTimerApp\dist\FocusTimer.exe').Path
           $appSha = (Get-FileHash -LiteralPath $app -Algorithm SHA256).Hash.ToLowerInvariant()
-          Set-Content -LiteralPath 'FocusTimerApp\dist\VERSION.txt' -Value '44.0.9' -Encoding utf8
-          $pointer = @{ version='44.0.9'; executable='versions/44.0.9/FocusTimer.exe'; sha256=$appSha } | ConvertTo-Json -Compress
+          Set-Content -LiteralPath 'FocusTimerApp\dist\VERSION.txt' -Value '44.0.10' -Encoding utf8
+          $pointer = @{ version='44.0.10'; executable='versions/44.0.10/FocusTimer.exe'; sha256=$appSha } | ConvertTo-Json -Compress
           Set-Content -LiteralPath 'FocusTimerApp\dist\current.json' -Value $pointer -Encoding utf8
 
       - name: Integration-test native helper version switch without replacing a running EXE
@@ -308,7 +323,7 @@ jobs:
           $pf86 = [Environment]::GetEnvironmentVariable('ProgramFiles(x86)')
           $iscc = Join-Path $pf86 'Inno Setup 6\ISCC.exe'
           if (!(Test-Path $iscc)) { throw "Inno Setup compiler was not found." }
-          & $iscc 'FocusTimer_Setup_v44_0_9.iss'
+          & $iscc 'FocusTimer_Setup_v44_0_10.iss'
           if ($LASTEXITCODE -ne 0) { throw "Focus Timer setup build failed." }
           if (!(Test-Path 'installer_output\FocusTimer_Setup.exe')) { throw "FocusTimer_Setup.exe is missing." }
 
@@ -322,20 +337,20 @@ jobs:
           if ($proc.ExitCode -ne 0) { throw "Setup install failed. Exit=$($proc.ExitCode)" }
 
           $launcher = Join-Path $installDir 'FocusTimerLauncher.exe'
-          $app = Join-Path $installDir 'versions\44.0.9\FocusTimer.exe'
+          $app = Join-Path $installDir 'versions\44.0.10\FocusTimer.exe'
           if (!(Test-Path $launcher) -or !(Test-Path $app)) { throw "Versioned installation is incomplete." }
 
           $launcherCheck = Join-Path $env:RUNNER_TEMP 'ft-installed-launcher.json'
           $lp = Start-Process -FilePath $launcher -ArgumentList @('--validate-install', $launcherCheck) -Wait -PassThru
           if ($lp.ExitCode -ne 0 -or !(Test-Path $launcherCheck)) { throw "Installed launcher validation failed." }
           $lr = Get-Content -LiteralPath $launcherCheck -Raw | ConvertFrom-Json
-          if (!$lr.ok -or $lr.version -ne '44.0.9') { throw "Launcher current.json points to an invalid version." }
+          if (!$lr.ok -or $lr.version -ne '44.0.10') { throw "Launcher current.json points to an invalid version." }
 
           $appCheck = Join-Path $env:RUNNER_TEMP 'ft-installed-app.json'
           $ap = Start-Process -FilePath $app -ArgumentList @('--version-check', $appCheck) -Wait -PassThru
           if ($ap.ExitCode -ne 0 -or !(Test-Path $appCheck)) { throw "Installed app did not start." }
           $ar = Get-Content -LiteralPath $appCheck -Raw | ConvertFrom-Json
-          if (!$ar.ok -or $ar.version -ne '44.0.9') { throw "Installed app reported an incorrect version." }
+          if (!$ar.ok -or $ar.version -ne '44.0.10') { throw "Installed app reported an incorrect version." }
 
       - name: Uninstall isolated setup test before bridge bootstrap test
         shell: pwsh
@@ -375,7 +390,7 @@ jobs:
 
           $installRoot = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Programs\FocusTimerUltimatePro'
           $launcher = Join-Path $installRoot 'FocusTimerLauncher.exe'
-          $installedApp = Join-Path $installRoot 'versions\44.0.9\FocusTimer.exe'
+          $installedApp = Join-Path $installRoot 'versions\44.0.10\FocusTimer.exe'
           $pointer = Join-Path $installRoot 'current.json'
           if (!(Test-Path $launcher) -or !(Test-Path $installedApp) -or !(Test-Path $pointer)) {
             throw "Legacy bridge did not install the versioned Focus Timer application."
@@ -385,7 +400,7 @@ jobs:
           $check = Start-Process -FilePath $launcher -ArgumentList @('--validate-install', $launchCheck) -Wait -PassThru
           if ($check.ExitCode -ne 0 -or !(Test-Path $launchCheck)) { throw "Bridge-installed launcher validation failed." }
           $result = Get-Content -LiteralPath $launchCheck -Raw | ConvertFrom-Json
-          if (!$result.ok -or $result.version -ne '44.0.9') { throw "Bridge installed an invalid current version." }
+          if (!$result.ok -or $result.version -ne '44.0.10') { throw "Bridge installed an invalid current version." }
 
           Start-Sleep -Seconds 3
           $running = @(Get-Process -Name 'FocusTimer' -ErrorAction SilentlyContinue)
@@ -407,7 +422,7 @@ jobs:
         shell: pwsh
         run: |
           $manifest = Get-Content -LiteralPath 'stable.json' -Raw | ConvertFrom-Json
-          if ($manifest.version -ne '44.0.9') { throw "stable.json has the wrong app version." }
+          if ($manifest.version -ne '44.0.10') { throw "stable.json has the wrong app version." }
           if ($manifest.product -ne 'focus-timer' -or $manifest.channel -ne 'stable' -or $manifest.schema_version -ne 1) {
             throw "stable.json does not contain the expected stable channel identifiers."
           }
