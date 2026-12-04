@@ -13,7 +13,7 @@ on:
         default: "更新方式を根本変更。実行中EXEを上書きせず、バージョン別フォルダに導入してLauncher経由で起動。v43以前は同じ更新ボタンから標準インストーラーへ移行。記録・設定・Independent Alarmを保持。"
 
 concurrency:
-  group: focus-timer-windows-release
+  group: focus-timer-windows-release-side-by-side
   cancel-in-progress: false
 
 permissions:
@@ -324,6 +324,16 @@ jobs:
           if ($ap.ExitCode -ne 0 -or !(Test-Path $appCheck)) { throw "Installed app did not start." }
           $ar = Get-Content -LiteralPath $appCheck -Raw | ConvertFrom-Json
           if (!$ar.ok -or $ar.version -ne '44.0.8') { throw "Installed app reported an incorrect version." }
+
+      - name: Uninstall isolated setup test before bridge bootstrap test
+        shell: pwsh
+        run: |
+          $installDir = Join-Path $env:RUNNER_TEMP 'Focus Timer 移行テスト'
+          $uninstaller = Join-Path $installDir 'unins000.exe'
+          if (Test-Path $uninstaller) {
+            $proc = Start-Process -FilePath $uninstaller -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait -PassThru
+            if ($proc.ExitCode -ne 0) { throw "Could not clean up isolated setup integration test. Exit=$($proc.ExitCode)" }
+          }
 
       - name: Build legacy bridge with embedded standard setup
         shell: pwsh
