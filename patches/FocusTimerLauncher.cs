@@ -64,7 +64,8 @@ internal static class FocusTimerLauncher
             if (!relative.StartsWith("versions" + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException("Executable path is outside the version directory.");
             string exe = Path.GetFullPath(Path.Combine(Root, relative));
-            if (!exe.StartsWith(Path.GetFullPath(Root) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+            string canonicalRoot = Path.GetFullPath(Root).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            if (!exe.StartsWith(canonicalRoot + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException("Executable path escapes the install root.");
             if (!File.Exists(exe)) throw new FileNotFoundException("Installed FocusTimer.exe is missing.", exe);
             if (Sha256(exe) != shaMatch.Groups[1].Value) throw new InvalidDataException("Installed EXE SHA-256 mismatch.");
@@ -97,7 +98,8 @@ internal static class FocusTimerLauncher
             if (!relative.StartsWith("versions" + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException("インストール先が許可範囲外です。");
             string exe = Path.GetFullPath(Path.Combine(Root, relative));
-            if (!exe.StartsWith(Path.GetFullPath(Root) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+            string canonicalRoot = Path.GetFullPath(Root).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            if (!exe.StartsWith(canonicalRoot + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException("実行ファイルのパスがインストール先の外です。");
             if (!File.Exists(exe)) throw new FileNotFoundException("Focus Timer本体が見つかりません。", exe);
             using (var stream = File.OpenRead(exe))
