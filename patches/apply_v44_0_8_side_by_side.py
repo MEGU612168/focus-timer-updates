@@ -33,8 +33,10 @@ FOCUS_TIMER_MUTEX_HANDLE = None
 if sys.platform == "win32":
     try:
         import ctypes
+        from ctypes import wintypes
         kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
-        kernel32.CreateMutexW.restype = ctypes.c_void_p
+        kernel32.CreateMutexW.argtypes = [wintypes.LPVOID, wintypes.BOOL, wintypes.LPCWSTR]
+        kernel32.CreateMutexW.restype = wintypes.HANDLE
         mutex_handle = kernel32.CreateMutexW(None, False, "Local\\\\FocusTimerUltimatePro.SingleInstance")
         if mutex_handle:
             FOCUS_TIMER_MUTEX_HANDLE = mutex_handle
