@@ -4,6 +4,8 @@ using System.IO;
 using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.RegularExpressions;
+using System.Security.Cryptography;
 using System.Windows.Forms;
 
 internal static class FocusTimerBridge
@@ -22,6 +24,40 @@ internal static class FocusTimerBridge
         start.WorkingDirectory = LocalRoot;
         start.UseShellExecute = true;
         Process.Start(start);
+    }
+
+    private static string Sha256(string path)
+    {
+        using (var stream = File.OpenRead(path))
+        using (var sha = SHA256.Create())
+            return BitConverter.ToString(sha.ComputeHash(stream)).Replace("-", "").ToLowerInvariant();
+    }
+
+    private static bool HasValidCurrentInstall()
+    {
+        try
+        {
+            string launcher = Path.Combine(LocalRoot, "FocusTimerLauncher.exe");
+            string pointer = Path.Combine(LocalRoot, "current.json");
+            if (!File.Exists(launcher) || !File.Exists(pointer)) return false;
+            string text = File.ReadAllText(pointer, Encoding.UTF8);
+            Match versionMatch = Regex.Match(text, "\\"version\\"\\s*:\\s*\\"([0-9.]+)\\"");
+            Match pathMatch = Regex.Match(text, "\\"executable\\"\\s*:\\s*\\"([^\\"]+)\\"");
+            Match shaMatch = Regex.Match(text, "\\"sha256\\"\\s*:\\s*\\"([0-9a-f]{64})\\"");
+            if (!versionMatch.Success || !pathMatch.Success || !shaMatch.Success) return false;
+            Version installed = new Version(versionMatch.Groups[1].Value);
+            if (installed < new Version("44.0.8")) return false;
+            string relative = pathMatch.Groups[1].Value.Replace('/', Path.DirectorySeparatorChar);
+            if (!relative.StartsWith("versions" + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) return false;
+            string exe = Path.GetFullPath(Path.Combine(LocalRoot, relative));
+            string canonicalRoot = Path.GetFullPath(LocalRoot).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            if (!exe.StartsWith(canonicalRoot + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) return false;
+            if (!File.Exists(exe) || Sha256(exe) != shaMatch.Groups[1].Value) return false;
+            using (var stream = File.OpenRead(exe))
+                if (stream.ReadByte() != 0x4d || stream.ReadByte() != 0x5a) return false;
+            return true;
+        }
+        catch { return false; }
     }
 
     private static int SelfTest(string output)
@@ -48,9 +84,7 @@ internal static class FocusTimerBridge
         if (args.Length == 2 && args[0] == "--self-test") return SelfTest(args[1]);
         try
         {
-            string launcher = Path.Combine(LocalRoot, "FocusTimerLauncher.exe");
-            string pointer = Path.Combine(LocalRoot, "current.json");
-            if (File.Exists(launcher) && File.Exists(pointer))
+            if (HasValidCurrentInstall())
             {
                 LaunchInstalled();
                 return 0;
