@@ -101,13 +101,21 @@ new = '''        _mobile_recovery_active = True
 if source.count(old) != 1:
     raise SystemExit('Could not uniquely locate batch recovery activation.')
 source = source.replace(old, new, 1)
-old = '''        not _mobile_recovery_active
+old = '''    last_tick_for_gap = parse_dt(data.get("last_tick_at", ""))
+    if (
+        not _mobile_recovery_active
         and last_tick_for_gap is not None
-        and (now() - last_tick_for_gap).total_seconds() >= MOBILE_RECOVERY_GAP_SECONDS'''
-new = '''        not _mobile_recovery_active
+        and (now() - last_tick_for_gap).total_seconds() >= MOBILE_RECOVERY_GAP_SECONDS
+    ):'''
+new = '''    process_started_at = globals().get("MOBILE_PROCESS_STARTED_AT")
+    last_tick_for_gap = parse_dt(data.get("last_tick_at", ""))
+    if (
+        not _mobile_recovery_active
+        and process_started_at is not None
         and last_tick_for_gap is not None
-        and last_tick_for_gap >= MOBILE_PROCESS_STARTED_AT - timedelta(seconds=2)
-        and (now() - last_tick_for_gap).total_seconds() >= MOBILE_RECOVERY_GAP_SECONDS'''
+        and last_tick_for_gap >= process_started_at - timedelta(seconds=2)
+        and (now() - last_tick_for_gap).total_seconds() >= MOBILE_RECOVERY_GAP_SECONDS
+    ):'''
 if source.count(old) != 1:
     raise SystemExit('Could not uniquely locate batch recovery gap detection.')
 source = source.replace(old, new, 1)
@@ -792,6 +800,25 @@ new = '''        previous_checkpoint = data.get("mobile_recovery_checkpoint", ""
 if source.count(old) != 1:
     raise SystemExit('Could not make recovery checkpoint removal part of the final save.')
 source = source.replace(old, new, 1)
+
+
+# Keep older isolated source tests compatible with the current update contracts.
+legacy_update_test = APP / "test_app_update.py"
+if legacy_update_test.is_file():
+    test_source = legacy_update_test.read_text(encoding="utf-8")
+    test_source = test_source.replace(
+        'self.assertIn("Copy-Item -LiteralPath $Target -Destination $Backup", script)',
+        'self.assertIn("[System.IO.File]::Copy($TargetFull, $BackupFull, $true)", script)',
+    )
+    legacy_update_test.write_text(test_source, encoding="utf-8", newline="")
+
+single_instance_test = APP / "test_update_process_exit.py"
+if single_instance_test.is_file():
+    test_source = single_instance_test.read_text(encoding="utf-8")
+    test_source = test_source.replace("Additional Focus Timer instance detected", "Another FocusTimer.exe instance is still running")
+    test_source = test_source.replace("Close the other Focus Timer window first", "Close all other Focus Timer windows")
+    test_source = test_source.replace("No files were replaced", "No files were changed")
+    single_instance_test.write_text(test_source, encoding="utf-8", newline="")
 
 APP.write_text(source, encoding='utf-8', newline='')
 print('Applied v44.0.10 indefinite mobile sync recovery, queue journal, export and explicit rebase/skip.')
