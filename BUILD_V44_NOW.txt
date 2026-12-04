@@ -1,1 +1,3 @@
 Build Focus Timer ULTIMATE PRO v44.0.6 from v44.0.5. Preserve Independent Alarm F5/F6. Replace updater engine with staged EXE SHA-256 checks, Win32 MoveFileEx replace-existing, rollback-safe File.Move fallback, old EXE backup, extra-process detection, post-install SHA check, restart check, and update_status.json. Windows integration test with Unicode/spaces path. Do not publish unless every test passes.
+
+Retry v44.0.6 after correcting separate Windows test-file copy commands.
