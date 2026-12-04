@@ -1,0 +1,199 @@
+def build_powershell_update_script() -> str:
+    return r'''param(
+    [Parameter(Mandatory=$true)][int]$PidToWait,
+    [Parameter(Mandatory=$true)][string]$Target,
+    [Parameter(Mandatory=$true)][string]$Staged,
+    [Parameter(Mandatory=$true)][string]$Backup,
+    [Parameter(Mandatory=$true)][string]$ExpectedSha256,
+    [Parameter(Mandatory=$true)][string]$ExpectedVersion,
+    [switch]$SkipProcessWait,
+    [switch]$SkipLaunch
+)
+$ErrorActionPreference = 'Stop'
+$DataDir = Join-Path $env:LOCALAPPDATA 'FocusTimerUltimatePro'
+$Log = Join-Path $DataDir 'update.log'
+$StatusPath = Join-Path $DataDir 'update_status.json'
+function Write-UpdateLog([string]$Message) {
+    try {
+        New-Item -ItemType Directory -Path (Split-Path -Parent $Log) -Force | Out-Null
+        (Get-Date -Format o) + ' ' + $Message | Out-File -LiteralPath $Log -Append -Encoding utf8
+    } catch {}
+}
+function Get-TargetProcessIds {
+    $ids = @()
+    $running = @(Get-CimInstance -ClassName Win32_Process -Filter "Name='FocusTimer.exe'" -ErrorAction Stop)
+    foreach ($proc in $running) { $ids += [int]$proc.ProcessId }
+    if (!$SkipProcessWait -and $PidToWait -gt 0 -and (Get-Process -Id $PidToWait -ErrorAction SilentlyContinue)) {
+        $ids += $PidToWait
+    }
+    return @($ids | Sort-Object -Unique)
+}
+function Get-Sha256([string]$Path) {
+    return (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()
+}
+function Write-Status([string]$State, [string]$Message) {
+    try {
+        New-Item -ItemType Directory -Path $DataDir -Force | Out-Null
+        [ordered]@{
+            status = $State
+            version = $ExpectedVersion
+            message = $Message
+            timestamp = (Get-Date).ToString('o')
+            target = $TargetFull
+        } | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $StatusPath -Encoding utf8
+    } catch {}
+}
+
+$rollbackPath = $null
+$replaceTemp = $null
+$backupMade = $false
+$targetMoved = $false
+$targetInstalled = $false
+try {
+    $TargetFull = [System.IO.Path]::GetFullPath([string]$Target)
+    $StagedFull = [System.IO.Path]::GetFullPath([string]$Staged)
+    $BackupFull = [System.IO.Path]::GetFullPath([string]$Backup)
+    if (!(Test-Path -LiteralPath $StagedFull -PathType Leaf)) { throw 'Staged update file is missing.' }
+    if (!(Test-Path -LiteralPath $TargetFull -PathType Leaf)) { throw 'Current application file is missing.' }
+    if ([string]::Equals($TargetFull, $StagedFull, [System.StringComparison]::OrdinalIgnoreCase)) {
+        throw 'Staged file and installed application paths are identical.'
+    }
+    if ($ExpectedSha256 -notmatch '^[0-9a-fA-F]{64}$') { throw 'Expected SHA-256 is invalid.' }
+
+    $stagedHash = Get-Sha256 $StagedFull
+    if ($stagedHash -ne $ExpectedSha256.ToLowerInvariant()) {
+        throw ('Staged EXE SHA-256 mismatch. Expected ' + $ExpectedSha256 + '; got ' + $stagedHash)
+    }
+    $bytes = [System.IO.File]::ReadAllBytes($StagedFull)
+    if ($bytes.Length -lt 2 -or $bytes[0] -ne 0x4D -or $bytes[1] -ne 0x5A) {
+        throw 'Staged file is not a Windows executable.'
+    }
+
+    if (!$SkipProcessWait) {
+        Write-UpdateLog ('Waiting for application PID ' + $PidToWait)
+        $deadline = [DateTime]::UtcNow.AddSeconds(35)
+        while (Get-Process -Id $PidToWait -ErrorAction SilentlyContinue) {
+            if ([DateTime]::UtcNow -ge $deadline) {
+                throw 'The current Focus Timer did not exit normally. No files were changed.'
+            }
+            Start-Sleep -Milliseconds 250
+        }
+
+        Start-Sleep -Milliseconds 800
+        $otherIds = @(Get-TargetProcessIds | Where-Object { $_ -ne $PID })
+        if ($otherIds.Count -gt 0) {
+            throw ('Another FocusTimer.exe instance is still running (PID(s): ' +
+                ($otherIds -join ', ') + '). Close all other Focus Timer windows, then retry. No files were changed.')
+        }
+    }
+
+    $targetDir = [System.IO.Path]::GetDirectoryName($TargetFull)
+    $replaceTemp = Join-Path -Path $targetDir -ChildPath ('.FocusTimer.new.' + $PID + '.tmp')
+    $rollbackPath = Join-Path -Path $targetDir -ChildPath ('.FocusTimer.old.' + $PID + '.tmp')
+    if (Test-Path -LiteralPath $replaceTemp) { Remove-Item -LiteralPath $replaceTemp -Force }
+    if (Test-Path -LiteralPath $rollbackPath) { throw ('Rollback file already exists: ' + $rollbackPath) }
+
+    # Verify and keep the old EXE before touching the installed path.
+    [System.IO.File]::Copy($TargetFull, $BackupFull, $true)
+    $backupMade = $true
+    [System.IO.File]::Copy($StagedFull, $replaceTemp, $true)
+    if ((Get-Sha256 $replaceTemp) -ne $ExpectedSha256.ToLowerInvariant()) {
+        throw 'Staged copy SHA-256 mismatch.'
+    }
+
+    # Use the Windows native replace-existing operation first. This avoids the
+    # invalid-null-backup File.Replace overload used by the previous updater.
+    $nativeSource = @'
+using System;
+using System.ComponentModel;
+using System.Runtime.InteropServices;
+public static class FocusTimerMove {
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    public static extern bool MoveFileEx(string existingName, string newName, int flags);
+    public static void Replace(string source, string destination) {
+        const int MOVEFILE_REPLACE_EXISTING = 0x1;
+        const int MOVEFILE_WRITE_THROUGH = 0x8;
+        if (!MoveFileEx(source, destination, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
+            throw new Win32Exception(Marshal.GetLastWin32Error());
+        }
+    }
+}
+'@
+    Add-Type -TypeDefinition $nativeSource -Language CSharp -ErrorAction Stop
+    try {
+        [FocusTimerMove]::Replace($replaceTemp, $TargetFull)
+        $targetInstalled = $true
+        Write-UpdateLog 'Replacement method: Windows MoveFileEx'
+    } catch {
+        Write-UpdateLog ('MoveFileEx failed; trying rollback-safe File.Move fallback: ' + $_.Exception.Message)
+        # Fallback is two same-volume renames with an explicit rollback.
+        [System.IO.File]::Move($TargetFull, $rollbackPath)
+        $targetMoved = $true
+        try {
+            [System.IO.File]::Move($replaceTemp, $TargetFull)
+            $targetInstalled = $true
+        } catch {
+            if (!(Test-Path -LiteralPath $TargetFull) -and (Test-Path -LiteralPath $rollbackPath)) {
+                [System.IO.File]::Move($rollbackPath, $TargetFull)
+                $targetMoved = $false
+            }
+            throw
+        }
+    }
+
+    $installedHash = Get-Sha256 $TargetFull
+    if ($installedHash -ne $ExpectedSha256.ToLowerInvariant()) {
+        throw ('Installed EXE SHA-256 mismatch. Expected ' + $ExpectedSha256 + '; got ' + $installedHash)
+    }
+
+    try { if (Test-Path -LiteralPath $rollbackPath) { Remove-Item -LiteralPath $rollbackPath -Force } } catch {}
+    try { Remove-Item -LiteralPath $StagedFull -Force -ErrorAction SilentlyContinue } catch {}
+
+    if (!$SkipLaunch) {
+        $newProcess = Start-Process -FilePath $TargetFull -WorkingDirectory $targetDir -PassThru
+        Start-Sleep -Seconds 3
+        $newProcess.Refresh()
+        if ($newProcess.HasExited) {
+            throw ('Updated EXE exited immediately after launch (exit code ' + $newProcess.ExitCode + ').')
+        }
+    }
+
+    Write-Status 'success' ('Focus Timer v' + $ExpectedVersion + ' installed and launched. SHA-256=' + $installedHash)
+    Write-UpdateLog ('Update completed successfully: v' + $ExpectedVersion + '; SHA-256=' + $installedHash)
+    exit 0
+} catch {
+    $errorMessage = $_.Exception.Message
+    Write-UpdateLog ('UPDATE FAILED: ' + $errorMessage)
+
+    # If we replaced the target but a post-check failed, put the prior EXE back.
+    try {
+        if ($backupMade -and (Test-Path -LiteralPath $BackupFull)) {
+            $restoreTemp = $TargetFull + '.restore.' + $PID + '.tmp'
+            [System.IO.File]::Copy($BackupFull, $restoreTemp, $true)
+            if (Test-Path -LiteralPath $TargetFull) {
+                [System.IO.File]::Delete($TargetFull)
+            }
+            [System.IO.File]::Move($restoreTemp, $TargetFull)
+            Write-UpdateLog 'Previous EXE restored from backup.'
+        } elseif ($targetMoved -and (Test-Path -LiteralPath $rollbackPath) -and !(Test-Path -LiteralPath $TargetFull)) {
+            [System.IO.File]::Move($rollbackPath, $TargetFull)
+        }
+    } catch {
+        Write-UpdateLog ('CRITICAL rollback failure: ' + $_.Exception.Message)
+    }
+
+    Write-Status 'failed' $errorMessage
+    try {
+        Add-Type -AssemblyName System.Windows.Forms
+        [System.Windows.Forms.MessageBox]::Show(
+            ('Focus Timerの更新に失敗しました。旧EXEはバックアップから復元しました。' +
+             [Environment]::NewLine + [Environment]::NewLine + $errorMessage +
+             [Environment]::NewLine + [Environment]::NewLine + 'ログ：' + $Log),
+            'Focus Timer アップデート',
+            [System.Windows.Forms.MessageBoxButtons]::OK,
+            [System.Windows.Forms.MessageBoxIcon]::Error
+        ) | Out-Null
+    } catch {}
+    exit 1
+}
+'''
