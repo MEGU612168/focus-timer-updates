@@ -206,6 +206,26 @@ jobs:
           $result = Get-Content -LiteralPath $selfTest -Raw | ConvertFrom-Json
           if (!$result.ok -or !$result.side_by_side -or !$result.unicode_path) { throw "Updater helper self-test returned invalid data." }
 
+      - name: Build stable launcher and prepare current version pointer
+        shell: pwsh
+        run: |
+          $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
+          if (!(Test-Path $csc)) { $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework\v4.0.30319\csc.exe' }
+          & $csc /nologo /optimize+ /target:winexe /out:FocusTimerApp\dist\FocusTimerLauncher.exe /reference:System.dll /reference:System.Core.dll /reference:System.Windows.Forms.dll patches\FocusTimerLauncher.cs
+          if ($LASTEXITCODE -ne 0) { throw "FocusTimerLauncher.exe compilation failed." }
+          $launcher = (Resolve-Path 'FocusTimerApp\dist\FocusTimerLauncher.exe').Path
+          $selfTest = Join-Path $env:RUNNER_TEMP 'ft-launcher-selftest.json'
+          $proc = Start-Process -FilePath $launcher -ArgumentList @('--self-test', $selfTest) -Wait -PassThru
+          if ($proc.ExitCode -ne 0 -or !(Test-Path $selfTest)) { throw "Launcher self-test failed." }
+          $result = Get-Content -LiteralPath $selfTest -Raw | ConvertFrom-Json
+          if (!$result.ok -or !$result.version_pointer -or !$result.unicode_path) { throw "Launcher self-test returned invalid data." }
+
+          $app = (Resolve-Path 'FocusTimerApp\dist\FocusTimer.exe').Path
+          $appSha = (Get-FileHash -LiteralPath $app -Algorithm SHA256).Hash.ToLowerInvariant()
+          Set-Content -LiteralPath 'FocusTimerApp\dist\VERSION.txt' -Value '44.0.8' -Encoding utf8
+          $pointer = @{ version='44.0.8'; executable='versions/44.0.8/FocusTimer.exe'; sha256=$appSha } | ConvertTo-Json -Compress
+          Set-Content -LiteralPath 'FocusTimerApp\dist\current.json' -Value $pointer -Encoding utf8
+
       - name: Integration-test native helper version switch without replacing a running EXE
         shell: pwsh
         run: |
@@ -267,26 +287,6 @@ jobs:
             throw "The existing timer history file was modified by the update helper."
           }
           Get-Process -Name 'FocusTimer' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
-
-      - name: Build stable launcher and prepare current version pointer
-        shell: pwsh
-        run: |
-          $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
-          if (!(Test-Path $csc)) { $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework\v4.0.30319\csc.exe' }
-          & $csc /nologo /optimize+ /target:winexe /out:FocusTimerApp\dist\FocusTimerLauncher.exe /reference:System.dll /reference:System.Core.dll /reference:System.Windows.Forms.dll patches\FocusTimerLauncher.cs
-          if ($LASTEXITCODE -ne 0) { throw "FocusTimerLauncher.exe compilation failed." }
-          $launcher = (Resolve-Path 'FocusTimerApp\dist\FocusTimerLauncher.exe').Path
-          $selfTest = Join-Path $env:RUNNER_TEMP 'ft-launcher-selftest.json'
-          $proc = Start-Process -FilePath $launcher -ArgumentList @('--self-test', $selfTest) -Wait -PassThru
-          if ($proc.ExitCode -ne 0 -or !(Test-Path $selfTest)) { throw "Launcher self-test failed." }
-          $result = Get-Content -LiteralPath $selfTest -Raw | ConvertFrom-Json
-          if (!$result.ok -or !$result.version_pointer -or !$result.unicode_path) { throw "Launcher self-test returned invalid data." }
-
-          $app = (Resolve-Path 'FocusTimerApp\dist\FocusTimer.exe').Path
-          $appSha = (Get-FileHash -LiteralPath $app -Algorithm SHA256).Hash.ToLowerInvariant()
-          Set-Content -LiteralPath 'FocusTimerApp\dist\VERSION.txt' -Value '44.0.8' -Encoding utf8
-          $pointer = @{ version='44.0.8'; executable='versions/44.0.8/FocusTimer.exe'; sha256=$appSha } | ConvertTo-Json -Compress
-          Set-Content -LiteralPath 'FocusTimerApp\dist\current.json' -Value $pointer -Encoding utf8
 
       - name: Build standard Focus Timer Windows setup
         shell: pwsh
