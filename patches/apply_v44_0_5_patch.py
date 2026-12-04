@@ -32,7 +32,7 @@ replace_once(
     s["stopwatch_on_rest"] = bool(s.get("stopwatch_on_rest", True))''',
 '''    # 旧REST時ストップウォッチ設定をIndependent Alarmの自動表示設定へ移行する。
     s["independent_alarm_on_rest"] = bool(
-        s.get("independent_alarm_on_rest", s.get("stopwatch_on_rest", True))
+        s.get("independent_alarm_on_rest", True)
     )
     s.pop("stopwatch_on_rest", None)''',
 "settings migration",
@@ -231,7 +231,7 @@ legacy_stopwatch_refs = [
     line for line in source.splitlines()
     if "stopwatch_on_rest" in line
 ]
-if len(legacy_stopwatch_refs) != 2:
+if len(legacy_stopwatch_refs) != 1:
     raise SystemExit(
         "The old REST stopwatch key may only appear in the one-time migration fallback."
     )
