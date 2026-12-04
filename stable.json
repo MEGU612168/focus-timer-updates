@@ -1,7 +1,7 @@
 {
   "app_id": "FocusTimerUltimatePro",
-  "version": "44.0.0",
-  "download_url": "https://github.com/MEGU612168/focus-timer-updates/releases/download/v44.0.0/FocusTimer.exe",
-  "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
-  "release_notes": "REST時のストップウォッチ自動表示ON/OFF（F6）、F5でストップウォッチを非表示。"
+  "version": "0.0.0",
+  "download_url": "",
+  "sha256": "",
+  "release_notes": "初回Windows版の公開準備中です。"
 }
