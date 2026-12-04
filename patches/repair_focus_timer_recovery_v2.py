@@ -335,6 +335,53 @@ def _find_timer_data_files(app_dir: Path) -> list[Path]:
     return list(found.values())
 
 
+def _has_recovery_content(data: dict) -> bool:
+    history = data.get("history", {})
+    if isinstance(history, dict) and any(_safe_int(value) > 0 for value in history.values()):
+        return True
+
+    for key in ("study", "calendar_study", "rest_used_today", "goal_total_count", "month_count", "streak"):
+        if _safe_int(data.get(key, 0)) > 0:
+            return True
+
+    for key in ("study_sessions", "rest_sessions", "sleep_sessions", "study_adjustments",
+                "deferred_history", "deferred_entries"):
+        if isinstance(data.get(key), list) and data[key]:
+            return True
+
+    if str(data.get("mode", "stop")) not in ("", "stop"):
+        return True
+    if bool(data.get("sleep_running", False)):
+        return True
+    for key in ("study_segment_start_at", "rest_segment_start_at", "sleep_segment_start_at"):
+        if str(data.get(key, "")).strip():
+            return True
+
+    settings = data.get("settings", {})
+    if isinstance(settings, dict):
+        baseline = {
+            "goal": 1800, "rate": 1.0, "goal_rest_infinite": False,
+            "sleep_duration": 28800, "sleep_reset_hour": 12, "sleep_reset_minute": 0,
+            "timer_reset_hour": 0, "timer_reset_minute": 0, "top_opacity": 100,
+            "stopwatch_on_rest": True,
+            "alarm_times": [
+                {"minutes": 1, "seconds": 0},
+                {"minutes": 10, "seconds": 0},
+                {"minutes": 30, "seconds": 0},
+            ],
+            "color_tiers": [
+                {"hours": 0.0, "color": "#4da3ff", "color_mode": "static"},
+                {"hours": 6.0, "color": "#ffffff", "color_mode": "rainbow"},
+                {"hours": 8.0, "color": "#ff9a3c", "color_mode": "static"},
+            ],
+        }
+        for key, value in settings.items():
+            if key not in baseline or value != baseline[key]:
+                return True
+
+    return False
+
+
 def _load_recovery_candidates(paths: list[Path]) -> list[dict]:
     candidates = []
     for path in paths:
@@ -346,6 +393,8 @@ def _load_recovery_candidates(paths: list[Path]) -> list[dict]:
             if not isinstance(payload, dict):
                 continue
             if not any(key in payload for key in ("history", "study", "settings", "study_sessions")):
+                continue
+            if not _has_recovery_content(payload):
                 continue
             candidates.append({
                 "path": path,
@@ -402,6 +451,16 @@ def _merge_recovered_data(candidates: list[dict]) -> dict:
         "sleep_duration": 28800, "sleep_reset_hour": 12, "sleep_reset_minute": 0,
         "timer_reset_hour": 0, "timer_reset_minute": 0, "top_opacity": 100,
         "stopwatch_on_rest": True,
+        "alarm_times": [
+            {"minutes": 1, "seconds": 0},
+            {"minutes": 10, "seconds": 0},
+            {"minutes": 30, "seconds": 0},
+        ],
+        "color_tiers": [
+            {"hours": 0.0, "color": "#4da3ff", "color_mode": "static"},
+            {"hours": 6.0, "color": "#ffffff", "color_mode": "rainbow"},
+            {"hours": 8.0, "color": "#ff9a3c", "color_mode": "static"},
+        ],
     }
     settings_ranked = []
     for item in candidates:
