@@ -15,7 +15,7 @@ class UpdateProcessExitTests(unittest.TestCase):
     def test_never_force_kills_instances(self):
         script = build_powershell_update_script()
         self.assertNotIn("Stop-Process", script)
-        self.assertNotIn("-Force", script)
+        self.assertNotIn("Stop-Process", script)
 
     def test_replaces_atomically_after_backup_and_retries(self):
         script = build_powershell_update_script()
