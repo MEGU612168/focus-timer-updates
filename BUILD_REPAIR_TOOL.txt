@@ -1,3 +1,5 @@
 Build FocusTimer_Recovery_Setup_v4.exe using PyInstaller onedir (never onefile or _MEI temp DLL extraction) packaged into Inno Setup. Smoke-test the frozen executable with --self-test, test silent install into a path containing spaces, then run the installed executable self-test. Preserve confirmed 03:13:40 / count 11 source selection and Independent Alarm settings. Upload to v44.0.6 only after all runtime tests pass.
 
 Retry recovery v4 build with bounded candidate search (do not crawl Python toolchain parent folders).
+
+Run bounded-search recovery v4 build in parallel with prior scan attempt.
