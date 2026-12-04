@@ -6,7 +6,7 @@ This public repository is the update manifest and release source for Focus Timer
 
 1. Download `FocusTimer_Windows_App_Builder_v44.zip` from the ChatGPT conversation.
 2. On this repository's GitHub page, choose **Add file → Upload files**.
-3. Upload the ZIP to the repository root with the exact filename `FocusTimerApp_Builder_v44.zip`, then commit it to `main`.
+3. Upload the ZIP to the repository root with the exact filename `FocusTimer_Windows_App_Builder_v44.zip`, then commit it to `main`.
 4. Open **Actions → Build and publish Focus Timer (Windows) → Run workflow**.
 5. When the workflow completes successfully, it creates the `v44.0.0` release with `FocusTimer.exe` and writes the real SHA-256 into `stable.json`.
 
