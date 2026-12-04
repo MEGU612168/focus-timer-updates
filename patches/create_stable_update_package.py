@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parent.parent
 version = os.environ["FOCUS_TIMER_VERSION"].strip()
 release_notes = os.environ.get(
     "RELEASE_NOTES",
-    "更新方式を根本変更。通常のWindowsセットアップで安定配置し、以後はアプリ内ボタンから別バージョンフォルダへ更新。実行中のEXEは上書きしない。既存の記録・設定・Independent Alarmを保持。",
+    "PCスリープ復帰後のスマホ未同期操作を自動破棄しないよう修正。同期完了まで精算を保留し、端末側の操作キュー二重保存、破損ログ書き出し、明示的な順序復旧、同期前PCデータのバックアップを追加。",
 ).strip() or (
     "Historyのグラフボタンを上部右端へ移動。"
     "TOPボタンの反対側からグラフを直接開けます。"
