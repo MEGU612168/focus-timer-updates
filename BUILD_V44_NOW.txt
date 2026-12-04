@@ -1,3 +1,5 @@
 Build Focus Timer ULTIMATE PRO v44.0.7 using the Pigeon Poker stable updater architecture. Preserve Independent Alarm F5/F6 and persistent goal counter. The update button must use stable.json -> base64 ZIP -> SHA-256 and allowlist verification -> independent FocusTimerUpdater.exe helper -> wait for normal app close -> backup -> MoveFileEx apply -> restart. Build helper as native C# Windows EXE (no Python DLL). stable.json must include both legacy direct EXE fields for v44.0.6 bootstrap and new payload/helper fields. Run all tests and helper Unicode-path self-test before publishing.
 
 Retry v44.0.7 after waiting for the GUI-subsystem helper self-test process.
+
+Retry v44.0.7 after fixing the helper self-test path quoting.
