@@ -1,8 +1,15 @@
 from pathlib import Path
+import shutil
 
 ROOT = Path(__file__).resolve().parent.parent
 APP = ROOT / "FocusTimerApp"
 PATCHES = ROOT / "patches"
+
+updater_source = PATCHES / "focus_timer_update_channel_pigeon_style.py"
+if not updater_source.is_file():
+    raise SystemExit("Pigeon-style updater source is missing.")
+shutil.copy2(updater_source, APP / "focus_timer_update_channel.py")
+shutil.copy2(PATCHES / "test_focus_timer_pigeon_updater.py", APP / "test_focus_timer_pigeon_updater.py")
 
 app_path = APP / "FocusTimer.py"
 source = app_path.read_text(encoding="utf-8")
