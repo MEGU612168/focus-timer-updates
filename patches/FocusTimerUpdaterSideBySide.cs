@@ -69,13 +69,15 @@ internal static class FocusTimerUpdater
             catch { parentAlive = false; }
 
             bool sameImageAlive = false;
-            foreach (Process p in Process.GetProcessesByName(processName))
+            // Also wait for any second Focus Timer copy. Multiple copies share
+            // the same JSON data directory, so never switch versions mid-session.
+            foreach (Process p in Process.GetProcessesByName("FocusTimer"))
             {
                 try
                 {
                     if (p.Id == Process.GetCurrentProcess().Id) continue;
                     string image = p.MainModule.FileName;
-                    if (String.Equals(Path.GetFullPath(image), full, StringComparison.OrdinalIgnoreCase))
+                    if (String.Equals(Path.GetFileName(image), "FocusTimer.exe", StringComparison.OrdinalIgnoreCase))
                     {
                         sameImageAlive = true;
                         break;
