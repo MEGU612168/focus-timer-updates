@@ -70,7 +70,6 @@ internal static class FocusTimerLauncher
             if (!File.Exists(exe)) throw new FileNotFoundException("Installed FocusTimer.exe is missing.", exe);
             if (Sha256(exe) != shaMatch.Groups[1].Value) throw new InvalidDataException("Installed EXE SHA-256 mismatch.");
             File.WriteAllText(output, "{\"ok\":true,\"version\":\"" + versionMatch.Groups[1].Value + "\",\"sha256\":\"" + shaMatch.Groups[1].Value + "\"}", Encoding.UTF8);
-                "\\",\\"sha256\\":\\"" + shaMatch.Groups[1].Value + "\\"}", Encoding.UTF8);
             return 0;
         }
         catch (Exception ex)
