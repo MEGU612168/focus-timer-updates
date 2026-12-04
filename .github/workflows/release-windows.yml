@@ -206,7 +206,7 @@ jobs:
       - name: Assemble Pigeon-style stable package and dual-compatible manifest
         shell: pwsh
         env:
-          RELEASE_NOTES: \${{ inputs.release_notes }}
+          RELEASE_NOTES: ${{ inputs.release_notes }}
         run: |
           $source = Get-Content 'FocusTimerApp\FocusTimer.py' -Raw
           $match = [regex]::Match($source, 'APP_VERSION\s*=\s*"([^"]+)"')
@@ -217,8 +217,8 @@ jobs:
       - name: Publish app and native helper, then commit stable channel
         shell: pwsh
         env:
-          GH_TOKEN: \${{ github.token }}
-          RELEASE_NOTES: \${{ inputs.release_notes }}
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_NOTES: ${{ inputs.release_notes }}
         run: |
           $source = Get-Content 'FocusTimerApp\FocusTimer.py' -Raw
           $match = [regex]::Match($source, 'APP_VERSION\s*=\s*"([^"]+)"')
