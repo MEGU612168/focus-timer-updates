@@ -3,7 +3,7 @@
   "version": "44.0.10",
   "download_url": "https://github.com/MEGU612168/focus-timer-updates/releases/download/v44.0.10/FocusTimerBridge.exe",
   "sha256": "164eca29a16e1bf80f522d3e0b2d3935c46551119a759c3d24404ffd3a545960",
-  "release_notes": "Historyのグラフボタンを上部右端へ移動。TOPボタンの反対側からグラフを直接開けます。",
+  "release_notes": "PCスリープ復帰後のスマホ未同期操作を同期完了まで保留。操作キューの二重保存・破損時のログ書き出し・再接続時の再送を追加。同期前PCデータをバックアップし、同期をスキップして再開する場合もバックアップとロールバックを実行。押下時刻を正確に再現できない場合は元の時刻を記録したうえで、確認後にクリック順で復旧。",
   "schema_version": 1,
   "product": "focus-timer",
   "channel": "stable",
