@@ -1,0 +1,133 @@
+def build_powershell_update_script() -> str:
+    return r'''param(
+    [Parameter(Mandatory=$true)][int]$PidToWait,
+    [Parameter(Mandatory=$true)][string]$Target,
+    [Parameter(Mandatory=$true)][string]$Staged,
+    [Parameter(Mandatory=$true)][string]$Backup
+)
+$ErrorActionPreference = 'Stop'
+$Log = Join-Path $env:LOCALAPPDATA 'FocusTimerUltimatePro\update.log'
+function Write-UpdateLog([string]$Message) {
+    try {
+        New-Item -ItemType Directory -Path (Split-Path -Parent $Log) -Force | Out-Null
+        (Get-Date -Format o) + ' ' + $Message | Out-File -LiteralPath $Log -Append -Encoding utf8
+    } catch {}
+}
+function Get-TargetProcessIds {
+    $ids = @()
+    $running = @(Get-CimInstance -ClassName Win32_Process -Filter "Name='FocusTimer.exe'" -ErrorAction Stop)
+    foreach ($proc in $running) {
+        if (!$proc.ExecutablePath) { continue }
+        try { $runningPath = [System.IO.Path]::GetFullPath([string]$proc.ExecutablePath) } catch { continue }
+        if ([string]::Equals($runningPath, $TargetFull, [System.StringComparison]::OrdinalIgnoreCase)) {
+            $ids += [int]$proc.ProcessId
+        }
+    }
+    if (Get-Process -Id $PidToWait -ErrorAction SilentlyContinue) {
+        $ids += $PidToWait
+    }
+    return @($ids | Sort-Object -Unique)
+}
+try {
+    $TargetFull = [System.IO.Path]::GetFullPath($Target)
+    $StagedFull = [System.IO.Path]::GetFullPath($Staged)
+    $BackupFull = [System.IO.Path]::GetFullPath($Backup)
+    if (!(Test-Path -LiteralPath $StagedFull -PathType Leaf)) { throw 'Staged update file is missing.' }
+    if (!(Test-Path -LiteralPath $TargetFull -PathType Leaf)) { throw 'Current application file is missing.' }
+    if ([string]::Equals($TargetFull, $StagedFull, [System.StringComparison]::OrdinalIgnoreCase)) { throw 'Staged file is the running application.' }
+
+    Write-UpdateLog ('Waiting for initiating application PID ' + $PidToWait)
+    # The initiating instance is expected to finish its normal close_window() save.
+    $initiatingDeadline = [DateTime]::UtcNow.AddSeconds(20)
+    while (Get-Process -Id $PidToWait -ErrorAction SilentlyContinue) {
+        if ([DateTime]::UtcNow -ge $initiatingDeadline) { break }
+        Start-Sleep -Milliseconds 250
+    }
+
+    # Close every other instance of this exact executable through WM_CLOSE so each
+    # instance runs its own normal save-and-exit handler before the EXE is replaced.
+    $nativeSource = @'
+using System;
+using System.Runtime.InteropServices;
+public static class FocusTimerNative {
+    public delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
+    [DllImport("user32.dll", SetLastError=true)]
+    public static extern bool EnumWindows(EnumWindowsProc callback, IntPtr lParam);
+    [DllImport("user32.dll", SetLastError=true)]
+    public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);
+    [DllImport("user32.dll", SetLastError=true)]
+    public static extern bool PostMessage(IntPtr hWnd, uint message, IntPtr wParam, IntPtr lParam);
+    public static int RequestClose(int targetPid) {
+        int sent = 0;
+        EnumWindows(delegate(IntPtr hWnd, IntPtr lParam) {
+            uint ownerPid;
+            GetWindowThreadProcessId(hWnd, out ownerPid);
+            if (ownerPid == (uint)targetPid) {
+                if (PostMessage(hWnd, 0x0010, IntPtr.Zero, IntPtr.Zero)) sent++;
+            }
+            return true;
+        }, IntPtr.Zero);
+        return sent;
+    }
+}
+'@
+    Add-Type -TypeDefinition $nativeSource -Language CSharp -ErrorAction Stop
+
+    $allIds = @(Get-TargetProcessIds)
+    foreach ($id in $allIds) {
+        if ($id -ne $PID) {
+            $sent = [FocusTimerNative]::RequestClose([int]$id)
+            Write-UpdateLog ('Requested graceful close for PID ' + $id + '; WM_CLOSE windows=' + $sent)
+        }
+    }
+
+    $processDeadline = [DateTime]::UtcNow.AddSeconds(35)
+    while ($true) {
+        $ids = @(Get-TargetProcessIds)
+        if ($ids.Count -eq 0) { break }
+        if ([DateTime]::UtcNow -ge $processDeadline) {
+            throw ('Other Focus Timer instances did not close normally. PIDs: ' + ($ids -join ', ') + '. Close remaining Focus Timer windows and retry.')
+        }
+        Start-Sleep -Milliseconds 400
+    }
+
+    $targetDir = Split-Path -Parent $TargetFull
+    $replaceTemp = Join-Path $targetDir ('.FocusTimer.update.' + $PID + '.tmp')
+    $lastError = ''
+    $replaced = $false
+    for ($attempt = 1; $attempt -le 30; $attempt++) {
+        try {
+            # Keep a recoverable copy before touching the current executable.
+            Copy-Item -LiteralPath $TargetFull -Destination $BackupFull -Force
+            # Prepare the replacement on the same volume as the destination.
+            [System.IO.File]::Copy($StagedFull, $replaceTemp, $true)
+            [System.IO.File]::Replace($replaceTemp, $TargetFull, $null, $true)
+            $replaced = $true
+            break
+        } catch {
+            $lastError = $_.Exception.Message
+            try { if (Test-Path -LiteralPath $replaceTemp) { Remove-Item -LiteralPath $replaceTemp -Force } } catch {}
+            Write-UpdateLog ('Replace attempt ' + $attempt + ' failed: ' + $lastError)
+            Start-Sleep -Milliseconds 500
+        }
+    }
+    if (!$replaced) { throw ('Could not replace the executable after 30 attempts: ' + $lastError) }
+
+    try { Remove-Item -LiteralPath $StagedFull -Force -ErrorAction SilentlyContinue } catch {}
+    Start-Process -FilePath $TargetFull -WorkingDirectory $targetDir
+    Write-UpdateLog ('Update applied successfully: ' + $TargetFull)
+    exit 0
+} catch {
+    Write-UpdateLog ('UPDATE FAILED: ' + $_.ToString())
+    try {
+        Add-Type -AssemblyName System.Windows.Forms
+        [System.Windows.Forms.MessageBox]::Show(
+            ('Focus Timerの更新に失敗しました。' + [Environment]::NewLine + [Environment]::NewLine + $_.Exception.Message + [Environment]::NewLine + [Environment]::NewLine + 'ログ：' + $Log),
+            'Focus Timer アップデート',
+            [System.Windows.Forms.MessageBoxButtons]::OK,
+            [System.Windows.Forms.MessageBoxIcon]::Error
+        ) | Out-Null
+    } catch {}
+    exit 1
+}
+'''
