@@ -26,7 +26,7 @@ jobs:
       - name: Extract Windows app builder
         shell: pwsh
         run: |
-          Expand-Archive -LiteralPath "FocusTimerApp_Builder_v44.zip" -DestinationPath "."
+          Expand-Archive -LiteralPath "FocusTimer_Windows_App_Builder_v44.zip" -DestinationPath "."
           if (!(Test-Path "FocusTimerApp\FocusTimer.py")) { throw "FocusTimer.py is missing from the builder archive." }
 
       - name: Run verification tests
