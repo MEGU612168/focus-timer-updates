@@ -13,7 +13,10 @@ version = os.environ["FOCUS_TIMER_VERSION"].strip()
 release_notes = os.environ.get(
     "RELEASE_NOTES",
     "Pigeon Poker方式の安定版更新へ移行。stable.json、SHA-256検証付きZIP、独立Windows更新ヘルパーで更新。REST時はIndependent Alarmを使用し、F5/F6で操作。",
-).strip()
+).strip() or (
+    "更新方式をPigeon Pokerと同じ安定版ZIP方式に変更。"
+    "REST時はIndependent Alarmを自動表示し、F5/F6で操作。"
+)
 
 app_exe = ROOT / "FocusTimerApp" / "dist" / "FocusTimer.exe"
 helper_exe = ROOT / "FocusTimerApp" / "dist" / "FocusTimerUpdater.exe"
