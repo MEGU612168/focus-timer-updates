@@ -40,6 +40,7 @@ const window = {addEventListener(){}};
 const navigator = {serviceWorker:{register(){return Promise.resolve({});}}};
 const batches=[];
 const blobs=[];
+let ackMode='all';
 class BlobSpy { constructor(parts,options){blobs.push({parts,options});} }
 const fixedServerNow=Date.now();
 async function fetchMock(url, options={}) {
@@ -49,7 +50,9 @@ async function fetchMock(url, options={}) {
   if (String(url).includes('/api/actions')) {
     const body=JSON.parse(options.body || '{}');
     batches.push(body);
-    return {ok:true,json:async()=>({ok:true,ack_ids:(body.events||[]).map(e=>e.id),state:'STUDYING',study:100,rest:50,sleep:200,total_study:100,current:100,server_now_ms:fixedServerNow,recovery_waiting:false})};
+    const ids=(body.events||[]).map(e=>e.id);
+    const ackIds=ackMode==='partial'?ids.slice(0,1):ids;
+    return {ok:true,json:async()=>({ok:true,ack_ids:ackIds,state:'STUDYING',study:100,rest:50,sleep:200,total_study:100,current:100,server_now_ms:fixedServerNow,recovery_waiting:false})};
   }
   throw new Error('unexpected URL: ' + url);
 }
@@ -115,6 +118,24 @@ function run(expr){ return vm.runInContext(expr, context, {timeout:5000}); }
   assert.strictEqual(run("writeQueue([{id:'legacy',action:'sleep',at_ms:3000}])"),true);
   assert.strictEqual(JSON.parse(store.get(qkey)).version,2);
 
+  // Partial server ACK: keep every local event; retrying the full batch is
+  // safe because the server deduplicates IDs it already processed.
+  store.clear(); batches.length=0;
+  assert.strictEqual(run("writeQueue([{id:'p1',action:'study',at_ms:4000},{id:'p2',action:'rest',at_ms:5000}])"),true);
+  ackMode='partial';
+  await run('syncPending(true)');
+  assert.deepStrictEqual(run('readQueue().map(x=>x.id)'),['p1','p2']);
+  ackMode='all';
+
+  // The server may ACK an action while the phone storage write fails. Keep the
+  // queue intact and retry; do not locally discard an unconfirmed queue clear.
+  failSetKey=bkey;
+  await run('syncPending(true)');
+  assert.deepStrictEqual(run('readQueue().map(x=>x.id)'),['p1','p2']);
+  failSetKey=null;
+  await run('syncPending(true)');
+  assert.deepStrictEqual(run('readQueue().map(x=>x.id)'),[]);
+
   // Confirmed rebase preserves old click order, keeps original timestamps for
   // audit, and clears the device queue only after the server ACKs every ID.
   store.clear(); batches.length=0;
@@ -129,5 +150,5 @@ function run(expr){ return vm.runInContext(expr, context, {timeout:5000}); }
   assert.deepStrictEqual(run('readQueue().map(x=>x.id)'),[]);
   assert.ok(batches.some(b=>b.finalize===true),'final empty finalize ACK was sent');
 
-  console.log('PASS: dual queue journal, interrupted-write recovery, corrupt-primary fallback, raw queue export, ACK clear, legacy migration, and explicit ordered rebase.');
+  console.log('PASS: dual queue journal, interrupted-write recovery, corrupt-primary fallback, raw export, partial ACK retry, failed ACK-write retry, legacy migration, and explicit ordered rebase.');
 })().catch(err=>{ console.error(err); process.exitCode=1; });
