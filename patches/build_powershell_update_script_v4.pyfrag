@@ -19,11 +19,9 @@ function Get-TargetProcessIds {
     $ids = @()
     $running = @(Get-CimInstance -ClassName Win32_Process -Filter "Name='FocusTimer.exe'" -ErrorAction Stop)
     foreach ($proc in $running) {
-        if (!$proc.ExecutablePath) { continue }
-        try { $runningPath = [System.IO.Path]::GetFullPath([string]$proc.ExecutablePath) } catch { continue }
-        if ([string]::Equals($runningPath, $TargetFull, [System.StringComparison]::OrdinalIgnoreCase)) {
-            $ids += [int]$proc.ProcessId
-        }
+        # Any remaining FocusTimer.exe may share the same AppData JSON even if
+        # it was launched from a different folder or an older portable build.
+        $ids += [int]$proc.ProcessId
     }
     if (!$SkipProcessWait -and $PidToWait -gt 0 -and (Get-Process -Id $PidToWait -ErrorAction SilentlyContinue)) {
         $ids += $PidToWait
