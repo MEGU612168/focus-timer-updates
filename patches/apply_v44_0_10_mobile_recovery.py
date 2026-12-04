@@ -679,7 +679,11 @@ if 'mobile_sync_recovery' not in source:
 # Additional crash/relaunch guard: do not enter an indefinite wait for a normal
 # app restart, but do restore a persisted in-progress mobile sync transaction.
 old = '''MOBILE_SERVER_DEFAULT_PORT = 8765
-# A long PC suspend is treated as an incomplete mobile-sync transaction.'''
+# A long PC suspend is treated as an incomplete mobile-sync transaction.
+# Recovery stays open until the phone queue is ACKed, or the user explicitly
+# chooses to resume without the phone. There is no silent 30-second expiry.
+MOBILE_RECOVERY_GAP_SECONDS = 5.0'''
+new
 new = '''MOBILE_SERVER_DEFAULT_PORT = 8765
 # This marker distinguishes a Windows sleep/resume from a normal app restart.
 MOBILE_PROCESS_STARTED_AT = datetime.now()
