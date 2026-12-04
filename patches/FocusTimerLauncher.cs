@@ -48,11 +48,43 @@ internal static class FocusTimerLauncher
         }
     }
 
+    private static int ValidateInstalled(string output)
+    {
+        try
+        {
+            string config = Path.Combine(Root, "current.json");
+            if (!File.Exists(config)) throw new FileNotFoundException("current.json is missing.", config);
+            string text = File.ReadAllText(config, Encoding.UTF8);
+            Match versionMatch = Regex.Match(text, "\\"version\\"\\s*:\\s*\\"([0-9.]+)\\"");
+            Match pathMatch = Regex.Match(text, "\\"executable\\"\\s*:\\s*\\"([^\\"]+)\\"");
+            Match shaMatch = Regex.Match(text, "\\"sha256\\"\\s*:\\s*\\"([0-9a-f]{64})\\"");
+            if (!versionMatch.Success || !pathMatch.Success || !shaMatch.Success)
+                throw new InvalidDataException("current.json is invalid.");
+            string relative = pathMatch.Groups[1].Value.Replace('/', Path.DirectorySeparatorChar);
+            if (!relative.StartsWith("versions" + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("Executable path is outside the version directory.");
+            string exe = Path.GetFullPath(Path.Combine(Root, relative));
+            if (!exe.StartsWith(Path.GetFullPath(Root) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("Executable path escapes the install root.");
+            if (!File.Exists(exe)) throw new FileNotFoundException("Installed FocusTimer.exe is missing.", exe);
+            if (Sha256(exe) != shaMatch.Groups[1].Value) throw new InvalidDataException("Installed EXE SHA-256 mismatch.");
+            File.WriteAllText(output, "{\\"ok\\":true,\\"version\\":\\"" + versionMatch.Groups[1].Value +
+                "\\",\\"sha256\\":\\"" + shaMatch.Groups[1].Value + "\\"}", Encoding.UTF8);
+            return 0;
+        }
+        catch (Exception ex)
+        {
+            try { File.WriteAllText(output, "{\\"ok\\":false}", Encoding.UTF8); } catch { }
+            return 1;
+        }
+    }
+
     private static int Main(string[] args)
     {
         try
         {
             if (args.Length == 2 && args[0] == "--self-test") return SelfTest(args[1]);
+            if (args.Length == 2 && args[0] == "--validate-install") return ValidateInstalled(args[1]);
             string config = Path.Combine(Root, "current.json");
             if (!File.Exists(config)) throw new FileNotFoundException("Focus Timerのバージョン情報がありません。", config);
             string text = File.ReadAllText(config, Encoding.UTF8);
