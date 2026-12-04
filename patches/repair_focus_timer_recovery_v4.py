@@ -364,12 +364,12 @@ def _find_timer_data_files(app_dir: Path) -> list[Path]:
     except OSError:
         pass
 
-    # Include executable path parents for portable copies outside Downloads.
+    # For a frozen installed recovery tool, include its own install folder.
+    # Do not crawl the Python interpreter/toolchain folders during source tests.
     try:
-        current = Path(sys.executable).resolve().parent
-        for _ in range(4):
+        if getattr(sys, "frozen", False):
+            current = Path(sys.executable).resolve().parent
             search_roots.append(current)
-            current = current.parent
     except Exception:
         pass
 
