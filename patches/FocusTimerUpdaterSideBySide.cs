@@ -65,8 +65,11 @@ internal static class FocusTimerUpdater
         while (DateTime.UtcNow < deadline)
         {
             bool parentAlive = false;
-            try { using (Process p = Process.GetProcessById(parentPid)) parentAlive = !p.HasExited; }
-            catch { parentAlive = false; }
+            if (parentPid > 0)
+            {
+                try { using (Process p = Process.GetProcessById(parentPid)) parentAlive = !p.HasExited; }
+                catch { parentAlive = false; }
+            }
 
             bool sameImageAlive = false;
             // Also wait for any second Focus Timer copy. Multiple copies share
