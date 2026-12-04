@@ -28,4 +28,4 @@ Source: "dist\FocusTimer_Recovery\*"; DestDir: "{app}"; Flags: ignoreversion rec
 Name: "{group}\Focus Timer Recovery"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"
 
 [Run]
-Filename: "{app}\{#MyAppExeName}"; Description: "Focus Timerの履歴を復元してv44.0.6へ移行する"; Flags: postinstall waituntilterminated
+Filename: "{app}\{#MyAppExeName}"; Description: "Focus Timerの履歴を復元してv44.0.6へ移行する"; Flags: postinstall waituntilterminated skipifsilent
