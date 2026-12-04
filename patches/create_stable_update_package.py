@@ -14,8 +14,8 @@ release_notes = os.environ.get(
     "RELEASE_NOTES",
     "更新方式を根本変更。通常のWindowsセットアップで安定配置し、以後はアプリ内ボタンから別バージョンフォルダへ更新。実行中のEXEは上書きしない。既存の記録・設定・Independent Alarmを保持。",
 ).strip() or (
-    "Windows標準セットアップとバージョン別インストールに変更。"
-    "更新ボタンから実行中EXEを置換せずに更新します。"
+    "Historyのグラフボタンを上部右端へ移動。"
+    "TOPボタンの反対側からグラフを直接開けます。"
 )
 
 dist = ROOT / "FocusTimerApp" / "dist"
