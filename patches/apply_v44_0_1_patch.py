@@ -1,7 +1,7 @@
 from pathlib import Path
 import shutil
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parent.parent
 APP = ROOT / "FocusTimerApp"
 PATCHES = ROOT / "patches"
 
