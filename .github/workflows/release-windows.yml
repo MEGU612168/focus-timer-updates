@@ -376,6 +376,30 @@ jobs:
           $env:FOCUS_TIMER_VERSION = $match.Groups[1].Value
           python patches/create_stable_update_package.py
 
+      - name: Verify generated stable manifest and legacy bootstrap target
+        shell: pwsh
+        run: |
+          $manifest = Get-Content -LiteralPath 'stable.json' -Raw | ConvertFrom-Json
+          if ($manifest.version -ne '44.0.8') { throw "stable.json has the wrong app version." }
+          if ($manifest.product -ne 'focus-timer' -or $manifest.channel -ne 'stable' -or $manifest.schema_version -ne 1) {
+            throw "stable.json does not contain the expected stable channel identifiers."
+          }
+          if (!$manifest.download_url.EndsWith('/FocusTimerBridge.exe')) {
+            throw "Legacy in-app update must download FocusTimerBridge.exe, not the running app EXE."
+          }
+          if ($manifest.sha256 -ne (Get-FileHash 'FocusTimerApp\dist\FocusTimerBridge.exe' -Algorithm SHA256).Hash.ToLowerInvariant()) {
+            throw "Legacy bridge SHA-256 does not match stable.json."
+          }
+          if (!$manifest.payload_url.EndsWith('payload-updater.zip.b64?sha256=' + $manifest.payload_sha256)) {
+            throw "Side-by-side ZIP URL is not pinned to its SHA-256."
+          }
+          if (!$manifest.launcher_download_url.EndsWith('/FocusTimerLauncher.exe') -or !$manifest.updater_helper_url.EndsWith('/FocusTimerUpdater.exe')) {
+            throw "Stable launcher or updater helper URL is missing."
+          }
+          if ($manifest.payload_encoding -ne 'base64' -or $manifest.payload_size -le 0) {
+            throw "Stable package encoding or size is invalid."
+          }
+
       - name: Publish setup, bridge, app and helper; then commit stable channel
         shell: pwsh
         env:
