@@ -21,6 +21,8 @@ MOBILE_RECOVERY_GRACE_SECONDS = 30.0
 MOBILE_EVENT_ID_LIMIT = 10000
 mobile_server = None'''
 new = '''MOBILE_SERVER_DEFAULT_PORT = 8765
+# This process-start marker distinguishes resume from a normal app restart.
+MOBILE_PROCESS_STARTED_AT = datetime.now()
 # A long PC suspend is treated as an incomplete mobile-sync transaction.
 # Recovery stays open until the phone queue is ACKed, or the user explicitly
 # chooses to resume without the phone. There is no silent 30-second expiry.
@@ -98,6 +100,16 @@ new = '''        _mobile_recovery_active = True
         _mobile_recovery_started_perf = time.perf_counter()'''
 if source.count(old) != 1:
     raise SystemExit('Could not uniquely locate batch recovery activation.')
+source = source.replace(old, new, 1)
+old = '''        not _mobile_recovery_active
+        and last_tick_for_gap is not None
+        and (now() - last_tick_for_gap).total_seconds() >= MOBILE_RECOVERY_GAP_SECONDS'''
+new = '''        not _mobile_recovery_active
+        and last_tick_for_gap is not None
+        and last_tick_for_gap >= MOBILE_PROCESS_STARTED_AT - timedelta(seconds=2)
+        and (now() - last_tick_for_gap).total_seconds() >= MOBILE_RECOVERY_GAP_SECONDS'''
+if source.count(old) != 1:
+    raise SystemExit('Could not uniquely locate batch recovery gap detection.')
 source = source.replace(old, new, 1)
 
 source_anchor = "def process_mobile_action_batch(events, finalize=False):"
@@ -425,6 +437,7 @@ anchor = '''def build_main_layout():
 skip_fn = '''def skip_mobile_recovery_and_resume():
     """Explicitly resume PC time without waiting for an offline phone queue."""
     global _mobile_recovery_active, _mobile_recovery_started_perf
+    global mode
 
     if not _mobile_recovery_active:
         messagebox.showinfo("スマホ同期", "現在、スマホ同期の保留はありません。")
@@ -443,6 +456,7 @@ skip_fn = '''def skip_mobile_recovery_and_resume():
     recovery_dir = os.path.join(os.path.dirname(os.path.abspath(FILE)), "mobile_sync_recovery")
     backup_path = os.path.join(recovery_dir, "before-skip-" + stamp + ".json")
     before = copy.deepcopy(data)
+    before_mode = mode
     backup_tmp = backup_path + ".tmp"
     try:
         os.makedirs(recovery_dir, exist_ok=True)
@@ -478,6 +492,7 @@ skip_fn = '''def skip_mobile_recovery_and_resume():
     except Exception as exc:
         data.clear()
         data.update(before)
+        mode = before_mode
         try:
             shutil.copy2(backup_path, FILE)
         except Exception:
@@ -607,6 +622,15 @@ new = '''            _mobile_recovery_active = True
         check_sleep_reset()'''
 if source.count(old) != 1:
     raise SystemExit('Could not uniquely locate tick 30-second auto-release branch.')
+source = source.replace(old, new, 1)
+old = '''        if last_dt is not None and (current_dt - last_dt).total_seconds() >= MOBILE_RECOVERY_GAP_SECONDS:'''
+new = '''        if (
+            last_dt is not None
+            and last_dt >= MOBILE_PROCESS_STARTED_AT - timedelta(seconds=2)
+            and (current_dt - last_dt).total_seconds() >= MOBILE_RECOVERY_GAP_SECONDS
+        ):'''
+if source.count(old) != 1:
+    raise SystemExit('Could not uniquely locate tick recovery gap detection.')
 source = source.replace(old, new, 1)
 
 # Keep the warning visible in both normal and compact views.
