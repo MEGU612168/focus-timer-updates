@@ -176,8 +176,35 @@ internal static class FocusTimerUpdater
         if (!WaitForCurrentProcessTree(currentExe, parentPid, 180))
             throw new TimeoutException("Focus Timerの終了を確認できません。ほかのFocus Timer画面が残っていないか確認してください。更新は適用していません。");
 
-        string oldPointer = File.Exists(Path.Combine(root, "current.json"))
-            ? File.ReadAllText(Path.Combine(root, "current.json"), Encoding.UTF8) : "";
+        string pointerFile = Path.Combine(root, "current.json");
+        string oldPointer = File.Exists(pointerFile)
+            ? File.ReadAllText(pointerFile, Encoding.UTF8) : "";
+
+        // First migration from a portable build: put the untouched current EXE
+        // in a fallback version directory before switching the pointer. This
+        // guarantees the stable launcher can reopen the prior app if the new
+        // version fails its startup check.
+        if (String.IsNullOrEmpty(oldPointer))
+        {
+            string fallbackVersion = "0.0.0";
+            string fallbackDir = VersionDirectory(root, fallbackVersion);
+            Directory.CreateDirectory(fallbackDir);
+            string fallbackExe = Path.Combine(fallbackDir, "FocusTimer.exe");
+            if (File.Exists(fallbackExe) && Sha256(fallbackExe) != Sha256(currentExe))
+            {
+                fallbackVersion = "0.0.0." + DateTime.Now.ToString("yyyyMMddHHmmss");
+                fallbackDir = VersionDirectory(root, fallbackVersion);
+                Directory.CreateDirectory(fallbackDir);
+                fallbackExe = Path.Combine(fallbackDir, "FocusTimer.exe");
+            }
+            if (!File.Exists(fallbackExe)) File.Copy(currentExe, fallbackExe, false);
+            string fallbackSha = Sha256(fallbackExe);
+            File.WriteAllText(Path.Combine(fallbackDir, "VERSION.txt"), fallbackVersion, Encoding.UTF8);
+            string fallbackRelative = Path.Combine("versions", Path.GetFileName(fallbackDir), "FocusTimer.exe");
+            WriteCurrentPointer(root, fallbackVersion, fallbackRelative, fallbackSha);
+            oldPointer = File.ReadAllText(pointerFile, Encoding.UTF8);
+        }
+
         string versionDir = VersionDirectory(root, version);
         Directory.CreateDirectory(versionDir);
         string appTarget = Path.Combine(versionDir, "FocusTimer.exe");
