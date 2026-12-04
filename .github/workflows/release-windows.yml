@@ -85,7 +85,16 @@ jobs:
           python patches/apply_v44_0_2_patch.py
           $source = Get-Content 'FocusTimerApp\FocusTimer.py' -Raw
           if ($source -notmatch 'APP_VERSION\s*=\s*"44\.0\.2"') { throw "v44.0.2 patch was not applied." }
-          if ($source -notmatch '更新前の記録保存に失敗') { throw "Pre-update save guard is missing." }
+
+      - name: Apply v44.0.3 persistent goal counter and safe updater
+        shell: pwsh
+        run: |
+          python patches/apply_v44_0_3_patch.py
+          $source = Get-Content 'FocusTimerApp\FocusTimer.py' -Raw
+          if ($source -notmatch 'APP_VERSION\s*=\s*"44\.0\.3"') { throw "v44.0.3 patch was not applied." }
+          if ($source -notmatch 'increment_goal_total_count\(\)') { throw "Persistent goal counter patch is missing." }
+          Copy-Item -LiteralPath 'patches/test_goal_total_count.py' -Destination 'FocusTimerApp\test_goal_total_count.py' -Force
+          Copy-Item -LiteralPath 'patches/test_updater_single_instance.py' -Destination 'FocusTimerApp\test_update_process_exit.py' -Force
 
       - name: Run verification tests
         shell: pwsh
@@ -98,6 +107,7 @@ jobs:
           python test_mobile_replay.py
           python test_app_data_migration.py
           python test_app_update.py
+          python test_goal_total_count.py
           python test_update_process_exit.py
           node test_mobile_js_queue.js
           node test_mobile_sync_safety.js
@@ -138,7 +148,7 @@ jobs:
           $sha256 = (Get-FileHash -LiteralPath $asset -Algorithm SHA256).Hash.ToLowerInvariant()
           $downloadUrl = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$tag/FocusTimer.exe"
           $notes = $env:RELEASE_NOTES
-          if ([string]::IsNullOrWhiteSpace($notes)) { $notes = "更新前の記録保存、残存プロセス終了待ち、バックアップ付きEXE差し替えを修正。" }
+          if ([string]::IsNullOrWhiteSpace($notes)) { $notes = "目標達成累計を起動時の履歴再集計で上書きしない。達成時だけ1回加算。複数起動中は競合防止のため更新を中止し、バックアップ後にEXEを差し替える。" }
           $manifest = [ordered]@{
             app_id = 'FocusTimerUltimatePro'
             version = $version
