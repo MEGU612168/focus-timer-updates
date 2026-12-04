@@ -9,7 +9,6 @@ from unittest import mock
 
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "patches"))
-import create_stable_update_package as unused  # noqa: F401
 
 
 class StablePackageContractTests(unittest.TestCase):
