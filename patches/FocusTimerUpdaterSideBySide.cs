@@ -112,6 +112,37 @@ internal static class FocusTimerUpdater
         }
     }
 
+
+    private static void CreateLauncherShortcuts(string launcherPath, string installRoot)
+    {
+        try
+        {
+            Type shellType = Type.GetTypeFromProgID("WScript.Shell");
+            if (shellType == null) return;
+            object shell = Activator.CreateInstance(shellType);
+            string desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+            string programs = Environment.GetFolderPath(Environment.SpecialFolder.Programs);
+            foreach (string shortcutPath in new string[] {
+                Path.Combine(desktop, "Focus Timer ULTIMATE PRO.lnk"),
+                Path.Combine(programs, "Focus Timer ULTIMATE PRO.lnk")
+            })
+            {
+                try
+                {
+                    object shortcut = shellType.InvokeMember("CreateShortcut",
+                        System.Reflection.BindingFlags.InvokeMethod, null, shell, new object[] { shortcutPath });
+                    Type shortcutType = shortcut.GetType();
+                    shortcutType.InvokeMember("TargetPath", System.Reflection.BindingFlags.SetProperty, null, shortcut, new object[] { launcherPath });
+                    shortcutType.InvokeMember("WorkingDirectory", System.Reflection.BindingFlags.SetProperty, null, shortcut, new object[] { installRoot });
+                    shortcutType.InvokeMember("Description", System.Reflection.BindingFlags.SetProperty, null, shortcut, new object[] { "Focus Timer ULTIMATE PRO" });
+                    shortcutType.InvokeMember("Save", System.Reflection.BindingFlags.InvokeMethod, null, shortcut, new object[0]);
+                }
+                catch (Exception ex) { Log("Shortcut creation warning: " + ex.Message); }
+            }
+        }
+        catch (Exception ex) { Log("Shortcut COM warning: " + ex.Message); }
+    }
+
     private static int InstallUpdate(string[] args)
     {
         string staged = Path.GetFullPath(args[1]);
@@ -119,7 +150,9 @@ internal static class FocusTimerUpdater
         int parentPid = Int32.Parse(args[3]);
         string currentExe = Path.GetFullPath(args[4]);
         string expectedSha = args[5].ToLowerInvariant();
-        string version = args[6];
+        string stagedLauncher = Path.GetFullPath(args[6]);
+        string launcherSha = args[7].ToLowerInvariant();
+        string version = args[8];
         DataRoot = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FocusTimerUltimatePro");
         LogPath = Path.Combine(DataRoot, "updater", "update-helper.log");
         StatusPath = Path.Combine(DataRoot, "update_status.json");
@@ -127,6 +160,8 @@ internal static class FocusTimerUpdater
         if (!File.Exists(staged)) throw new FileNotFoundException("更新EXEがありません。", staged);
         if (!File.Exists(staged) || expectedSha.Length != 64 || Sha256(staged) != expectedSha)
             throw new InvalidDataException("更新EXEのSHA-256が一致しません。");
+        if (!File.Exists(stagedLauncher) || launcherSha.Length != 64 || Sha256(stagedLauncher) != launcherSha)
+            throw new InvalidDataException("Focus TimerランチャーのSHA-256が一致しません。");
         using (var stream = File.OpenRead(staged))
             if (stream.ReadByte() != 0x4d || stream.ReadByte() != 0x5a)
                 throw new InvalidDataException("更新ファイルがWindows EXEではありません。");
@@ -158,8 +193,29 @@ internal static class FocusTimerUpdater
         if (Sha256(appTarget) != expectedSha) throw new InvalidDataException("インストール後のEXE検証に失敗しました。");
         File.WriteAllText(versionTarget, version, Encoding.UTF8);
 
+        // Install/update the stable launcher separately. The app EXE remains
+        // in its immutable version directory and is never overwritten.
+        string launcherTarget = Path.Combine(root, "FocusTimerLauncher.exe");
+        string launcherTemp = launcherTarget + ".new";
+        File.Copy(stagedLauncher, launcherTemp, true);
+        if (File.Exists(launcherTarget))
+        {
+            if (!MoveFileEx(launcherTemp, launcherTarget, MoveFileReplaceExisting | MoveFileWriteThrough))
+            {
+                int launcherError = System.Runtime.InteropServices.Marshal.GetLastWin32Error();
+                throw new IOException("Launcher update failed. Win32 error=" + launcherError);
+            }
+        }
+        else
+        {
+            File.Move(launcherTemp, launcherTarget);
+        }
+        if (Sha256(launcherTarget) != launcherSha)
+            throw new InvalidDataException("インストール後のランチャーSHA-256が一致しません。");
+
         string relative = Path.GetRelativePath(root, appTarget);
         WriteCurrentPointer(root, version, relative, expectedSha);
+        CreateLauncherShortcuts(launcherTarget, root);
 
         try
         {
@@ -277,7 +333,7 @@ internal static class FocusTimerUpdater
         {
             if (args.Length==2 && args[0]=="--self-test") return SelfTest(args[1]);
             if (args.Length==7 && args[0]=="--apply-update") return ApplyLegacyInPlace(args);
-            if (args.Length==7 && args[0]=="--install-update") return InstallUpdate(args);
+            if (args.Length==9 && args[0]=="--install-update") return InstallUpdate(args);
             throw new ArgumentException("不正な更新引数です。");
         }
         catch(Exception ex)
