@@ -1,1 +1,3 @@
 Build Focus Timer ULTIMATE PRO v44.0.5. In REST, do not auto-show Stopwatch; show Independent Alarm only when independent_alarm_on_rest is enabled. F5 hides Independent Alarm without stopping its countdown. F6 toggles its REST auto-display and saves the setting. Migrate old stopwatch_on_rest setting once, then remove it. Test REST transitions, startup, mobile replay, migration, and hotkeys.
+
+Ensure Independent Alarm REST auto-display defaults to ON; do not copy old stopwatch_on_rest value.
