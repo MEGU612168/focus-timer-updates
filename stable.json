@@ -1,7 +1,7 @@
 {
   "app_id": "FocusTimerUltimatePro",
-  "version": "44.0.2",
-  "download_url": "https://github.com/MEGU612168/focus-timer-updates/releases/download/v44.0.2/FocusTimer.exe",
-  "sha256": "6bdc340dd8c51f2071d8eea77428653f4391fccb3ce3e1cef29cc59b36e468ab",
-  "release_notes": "複数起動中のFocus Timerを通常終了させ、各記録を保存してから更新。全プロセス終了を確認し、強制終了せずバックアップ後にEXEを差し替え。"
+  "version": "44.0.3",
+  "download_url": "https://github.com/MEGU612168/focus-timer-updates/releases/download/v44.0.3/FocusTimer.exe",
+  "sha256": "e00b2d391e851e29606ce5d466781f43294a55d1a7ba85cd6f0ea123541b1c5e",
+  "release_notes": "目標達成累計は起動時の履歴再集計で上書きせず、達成時だけ1回加算。複数起動中は保存データ競合防止のため更新を中止。Independent Alarmのプリセット設定を維持。"
 }
