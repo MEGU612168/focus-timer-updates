@@ -1,6 +1,9 @@
-Build Focus Timer ULTIMATE PRO v44.0.9 from the existing v44.0.8 side-by-side stable version.
-- Move the Activity Graph button out of the History window and put it on the top drag bar at the far right, opposite the TOP button on the left.
-- Keep the History list window, all history data, graph implementation, and graph behavior unchanged.
-- Keep Independent Alarm F5/F6 behavior and the side-by-side updater/launcher.
-- Windows tests must prove there is exactly one visible graph button, its command is show_activity_graph, it is packed on the right of drag_bar, and the History window no longer has a graph button.
-- Build versioned installer and stable payload as v44.0.9; preserve existing data folder untouched.
+Build Focus Timer ULTIMATE PRO v44.0.10 from the existing v44.0.9 side-by-side stable version.
+- Fix PC sleep/wake + smartphone remote sync: never silently release the recovery hold after a 30-second grace period. When last_tick_at is behind by 5 seconds or more, keep PC elapsed-time settlement paused until mobile queue is acknowledged and the final empty finalize request succeeds, or the user explicitly chooses "同期をスキップして再開".
+- Keep Tkinter GUI task processing, server polling, periodic persistence, and mobile HTTP server alive during the hold. Keep existing event sort, unique IDs, ACK-after-save, duplicate suppression, and unsaved-ID retry behavior.
+- Before replaying the first unprocessed event in a recovery transaction, atomically create a full pre-sync snapshot under %LOCALAPPDATA%\FocusTimerUltimatePro\mobile_sync_recovery. If it cannot be written, do not apply mobile events. Record checkpoint filename in app data.
+- The explicit PC-side skip action must atomically snapshot current in-memory state before settling elapsed PC time. If catch-up/save fails, restore both in-memory state and the on-disk JSON from the snapshot and keep recovery mode active.
+- Mobile queue: revisioned dual localStorage records (backup first, primary second), choose the highest valid revision on reload, preserve legacy v1 queues, never overwrite an unreadable/corrupt queue, export raw primary and backup storage bytes, and only remove event IDs after the server's ACK.
+- On pageshow/focus/visibilitychange/online, reconnect and retry synchronization. If old timestamps can no longer be replayed exactly, retain the queue and offer explicit user-confirmed ordered rebase from current time, preserving original timestamps in the server audit.
+- Keep existing 11+ mobile recovery tests, existing mobile replay and ACK safety tests, all timer/goal counter/Independent Alarm F5/F6/graph tests, and side-by-side updater integration tests. Add Python test_mobile_sleep_recovery.py and Node test_mobile_sleep_recovery.js.
+- Build v44.0.10 standard installer, stable payload, launcher, helper and legacy bridge. Preserve %LOCALAPPDATA%\FocusTimerUltimatePro timer data and all previous user records. Run every Windows test before publishing.
