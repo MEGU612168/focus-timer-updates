@@ -683,7 +683,6 @@ old = '''MOBILE_SERVER_DEFAULT_PORT = 8765
 # Recovery stays open until the phone queue is ACKed, or the user explicitly
 # chooses to resume without the phone. There is no silent 30-second expiry.
 MOBILE_RECOVERY_GAP_SECONDS = 5.0'''
-new
 new = '''MOBILE_SERVER_DEFAULT_PORT = 8765
 # This marker distinguishes a Windows sleep/resume from a normal app restart.
 MOBILE_PROCESS_STARTED_AT = datetime.now()
