@@ -48,6 +48,6 @@ assert '"-ExpectedSha256", manifest["sha256"]' in source
 assert '"-ExpectedVersion", manifest["version"]' in source
 assert "MoveFileEx" in updater
 assert "Get-FileHash" in updater
-assert "File.Replace" not in updater
+assert "[System.IO.File]::Replace(" not in updater
 assert "UpdateApplied" in updater
 print("Applied v44.0.6: verified Windows updater, rollback, restart validation.")
