@@ -478,6 +478,8 @@ skip_fn = '''def skip_mobile_recovery_and_resume():
     try:
         data["mobile_recovery_skipped_at"] = resume_at.isoformat(sep=" ")
         data["mobile_recovery_skip_backup"] = os.path.basename(backup_path)
+        previous_checkpoint = data.get("mobile_recovery_checkpoint", "")
+        data["mobile_recovery_checkpoint"] = ""
         check_sleep_reset()
         refresh_sleep_state()
         refresh_alarm_state()
@@ -488,6 +490,7 @@ skip_fn = '''def skip_mobile_recovery_and_resume():
             timer_day_key(resume_at), resume_at.strftime("%Y-%m-%d"), resume_at
         )
         if not save():
+            data["mobile_recovery_checkpoint"] = previous_checkpoint
             raise RuntimeError("PC側の再開状態を保存できませんでした")
     except Exception as exc:
         data.clear()
@@ -505,6 +508,7 @@ skip_fn = '''def skip_mobile_recovery_and_resume():
 
     _mobile_recovery_active = False
     _mobile_recovery_started_perf = 0.0
+    _mobile_recovery_checkpoint_path = ""
     update_ui()
     messagebox.showinfo(
         "スマホ同期",
@@ -678,30 +682,6 @@ if 'mobile_sync_recovery' not in source:
 
 # Additional crash/relaunch guard: do not enter an indefinite wait for a normal
 # app restart, but do restore a persisted in-progress mobile sync transaction.
-old = '''MOBILE_SERVER_DEFAULT_PORT = 8765
-# A long PC suspend is treated as an incomplete mobile-sync transaction.
-# Recovery stays open until the phone queue is ACKed, or the user explicitly
-# chooses to resume without the phone. There is no silent 30-second expiry.
-MOBILE_RECOVERY_GAP_SECONDS = 5.0'''
-new = '''MOBILE_SERVER_DEFAULT_PORT = 8765
-# This marker distinguishes a Windows sleep/resume from a normal app restart.
-MOBILE_PROCESS_STARTED_AT = datetime.now()
-# A long PC suspend is treated as an incomplete mobile-sync transaction.'''
-if source.count(old) != 1:
-    raise SystemExit('Could not add the app-session start marker.')
-source = source.replace(old, new, 1)
-
-old = '''        not _mobile_recovery_active
-        and last_tick_for_gap is not None
-        and (now() - last_tick_for_gap).total_seconds() >= MOBILE_RECOVERY_GAP_SECONDS'''
-new = '''        not _mobile_recovery_active
-        and last_tick_for_gap is not None
-        and last_tick_for_gap >= MOBILE_PROCESS_STARTED_AT - timedelta(seconds=2)
-        and (now() - last_tick_for_gap).total_seconds() >= MOBILE_RECOVERY_GAP_SECONDS'''
-if source.count(old) != 1:
-    raise SystemExit('Could not scope HTTP-side recovery detection to the current app session.')
-source = source.replace(old, new, 1)
-
 old = '''    global _mobile_recovery_active
     global _mobile_recovery_started_perf'''
 new = '''    global _mobile_recovery_active
