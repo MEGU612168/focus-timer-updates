@@ -41,9 +41,9 @@ internal static class FocusTimerBridge
             string pointer = Path.Combine(LocalRoot, "current.json");
             if (!File.Exists(launcher) || !File.Exists(pointer)) return false;
             string text = File.ReadAllText(pointer, Encoding.UTF8);
-            Match versionMatch = Regex.Match(text, "\\"version\\"\\s*:\\s*\\"([0-9.]+)\\"");
-            Match pathMatch = Regex.Match(text, "\\"executable\\"\\s*:\\s*\\"([^\\"]+)\\"");
-            Match shaMatch = Regex.Match(text, "\\"sha256\\"\\s*:\\s*\\"([0-9a-f]{64})\\"");
+            Match versionMatch = Regex.Match(text, "\"version\"\\s*:\\s*\"([0-9.]+)\"");
+            Match pathMatch = Regex.Match(text, "\"executable\"\\s*:\\s*\"([^\"]+)\"");
+            Match shaMatch = Regex.Match(text, "\"sha256\"\\s*:\\s*\"([0-9a-f]{64})\"");
             if (!versionMatch.Success || !pathMatch.Success || !shaMatch.Success) return false;
             Version installed = new Version(versionMatch.Groups[1].Value);
             if (installed < new Version("44.0.8")) return false;
