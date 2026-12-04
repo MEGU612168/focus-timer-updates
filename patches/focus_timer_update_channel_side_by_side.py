@@ -344,25 +344,46 @@ def start_update_check(
             on_status("更新を確認しています…")
             manifest = fetch_manifest()
             remote = manifest["version"]
-            if not is_newer_version(remote, current_version):
-                on_status(f"最新バージョンです（v{current_version}）。")
-                return
-
-            on_status(f"v{remote}をダウンロードしています…")
-            transport = _https_get(
-                manifest["payload_url"],
-                max_bytes=MAX_TRANSPORT_BYTES,
-                timeout=90,
-            )
-            payload = _decode_payload(transport)
-            on_status("更新パッケージを検証しています…")
+            install_root = _install_root()
+            versioned_root = (install_root / "versions").resolve()
+            try:
+                current_exe.relative_to(versioned_root)
+                already_side_by_side = True
+            except ValueError:
+                already_side_by_side = False
 
             update_dir = _data_root() / "updater" / "downloads" / f"v{remote}"
             stage_dir = update_dir / "stage"
-            staged_exe = _validate_and_stage(payload, manifest, stage_dir)
+            staged_exe: Path
+
+            if is_newer_version(remote, current_version):
+                on_status(f"v{remote}をダウンロードしています…")
+                transport = _https_get(
+                    manifest["payload_url"],
+                    max_bytes=MAX_TRANSPORT_BYTES,
+                    timeout=90,
+                )
+                payload = _decode_payload(transport)
+                on_status("更新パッケージを検証しています…")
+                staged_exe = _validate_and_stage(payload, manifest, stage_dir)
+            elif remote == current_version and not already_side_by_side:
+                # One-time migration from the old portable/Downloads folder.
+                # Copy the exact running build; the native helper installs it in
+                # a new immutable folder after the current process has exited.
+                on_status("Focus Timerを安定したインストール先へ移行しています…")
+                if not current_exe.is_file() or _file_sha256(current_exe) != manifest["exe_sha256"]:
+                    raise UpdateError("現在のEXEがstable版と一致しないため、安全な移行を中止しました。")
+                shutil.rmtree(stage_dir, ignore_errors=True)
+                stage_dir.mkdir(parents=True, exist_ok=True)
+                staged_exe = stage_dir / "FocusTimer.exe"
+                shutil.copy2(current_exe, staged_exe)
+                (stage_dir / "VERSION.txt").write_text(remote + "\n", encoding="utf-8")
+            else:
+                on_status(f"最新バージョンです（v{current_version}）。")
+                return
+
             helper = _ensure_helper(manifest)
             launcher = _ensure_launcher(manifest)
-            install_root = _install_root()
 
             args = [
                 str(helper),
