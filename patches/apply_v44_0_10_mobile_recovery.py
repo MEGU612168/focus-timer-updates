@@ -113,7 +113,49 @@ if source.count(old) != 1:
 source = source.replace(old, new, 1)
 
 source_anchor = "def process_mobile_action_batch(events, finalize=False):"
-checkpoint_helper = 'def _ensure_mobile_recovery_checkpoint():\n    global _mobile_recovery_checkpoint_path\n    if _mobile_recovery_checkpoint_path and os.path.isfile(_mobile_recovery_checkpoint_path):\n        return _mobile_recovery_checkpoint_path\n    recovery_dir = os.path.join(os.path.dirname(os.path.abspath(FILE)), "mobile_sync_recovery")\n    os.makedirs(recovery_dir, exist_ok=True)\n    stamp = now().strftime("%Y%m%d-%H%M%S-%f")\n    backup_path = os.path.join(recovery_dir, "before-sync-" + stamp + ".json")\n    temp_path = backup_path + ".tmp"\n    snapshot = copy.deepcopy(data)\n    try:\n        with open(temp_path, "w", encoding="utf-8") as stream:\n            json.dump(snapshot, stream, ensure_ascii=False, indent=2, default=_json_default)\n            stream.flush()\n            os.fsync(stream.fileno())\n        os.replace(temp_path, backup_path)\n    except Exception:\n        try:\n            if os.path.exists(temp_path):\n                os.remove(temp_path)\n        except Exception:\n            pass\n        raise\n    _mobile_recovery_checkpoint_path = backup_path\n    data["mobile_recovery_checkpoint"] = os.path.basename(backup_path)\n    return backup_path\n\n\n'
+checkpoint_helper = '''def _ensure_mobile_recovery_checkpoint():
+    global _mobile_recovery_checkpoint_path
+
+    checkpoint_path = _mobile_recovery_checkpoint_path
+    if not checkpoint_path or not os.path.isfile(checkpoint_path):
+        recovery_dir = os.path.join(os.path.dirname(os.path.abspath(FILE)), "mobile_sync_recovery")
+        os.makedirs(recovery_dir, exist_ok=True)
+        stamp = now().strftime("%Y%m%d-%H%M%S-%f")
+        checkpoint_path = os.path.join(recovery_dir, "before-sync-" + stamp + ".json")
+        temp_path = checkpoint_path + ".tmp"
+        snapshot = copy.deepcopy(data)
+        try:
+            with open(temp_path, "w", encoding="utf-8") as stream:
+                json.dump(snapshot, stream, ensure_ascii=False, indent=2, default=_json_default)
+                stream.flush()
+                os.fsync(stream.fileno())
+            os.replace(temp_path, checkpoint_path)
+        except Exception:
+            try:
+                if os.path.exists(temp_path):
+                    os.remove(temp_path)
+            except Exception:
+                pass
+            raise
+        _mobile_recovery_checkpoint_path = checkpoint_path
+
+    # Persist the marker as well as the snapshot file. This restores the hold
+    # if the PC app exits after wake but before the phone reconnects.
+    checkpoint_name = os.path.basename(checkpoint_path)
+    previous_name = data.get("mobile_recovery_checkpoint", "")
+    if previous_name != checkpoint_name:
+        data["mobile_recovery_checkpoint"] = checkpoint_name
+        if not save():
+            if previous_name:
+                data["mobile_recovery_checkpoint"] = previous_name
+            else:
+                data.pop("mobile_recovery_checkpoint", None)
+            raise RuntimeError("スマホ同期の復旧状態をPCデータへ保存できません。操作はまだ適用していません。")
+
+    return checkpoint_path
+
+
+'''
 if source.count(source_anchor) != 1:
     raise SystemExit("Could not uniquely locate process_mobile_action_batch in app source.")
 source = source.replace(source_anchor, checkpoint_helper + source_anchor, 1)
@@ -703,7 +745,11 @@ source = source.replace(old, new, 1)
 
 old = '''    if not _mobile_recovery_active:
         last_dt = parse_dt(data.get("last_tick_at", ""))
-        if last_dt is not None and (current_dt - last_dt).total_seconds() >= MOBILE_RECOVERY_GAP_SECONDS:
+        if (
+            last_dt is not None
+            and last_dt >= MOBILE_PROCESS_STARTED_AT - timedelta(seconds=2)
+            and (current_dt - last_dt).total_seconds() >= MOBILE_RECOVERY_GAP_SECONDS
+        ):
             _mobile_recovery_active = True
             _mobile_recovery_started_perf = current_perf'''
 new = '''    if not _mobile_recovery_active:
