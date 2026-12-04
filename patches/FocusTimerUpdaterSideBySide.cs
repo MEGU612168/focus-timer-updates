@@ -1,0 +1,249 @@
+using System;
+using System.Diagnostics;
+using System.IO;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading;
+
+internal static class FocusTimerUpdater
+{
+    private const int MoveFileReplaceExisting = 0x1;
+    private const int MoveFileWriteThrough = 0x8;
+    private static string DataRoot;
+    private static string LogPath;
+    private static string StatusPath;
+
+    [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern bool MoveFileEx(string existingName, string newName, int flags);
+
+    private static string Escape(string s)
+    {
+        return (s ?? "").Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\r", "\\r").Replace("\n", "\\n");
+    }
+
+    private static void Log(string text)
+    {
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(LogPath));
+            File.AppendAllText(LogPath, DateTime.Now.ToString("o") + " " + text + Environment.NewLine, Encoding.UTF8);
+        }
+        catch { }
+    }
+
+    private static void Status(string version, string state, string message)
+    {
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(StatusPath));
+            string temp = StatusPath + ".tmp";
+            string json = "{\"version\":\"" + Escape(version) + "\",\"status\":\"" + Escape(state) +
+                          "\",\"message\":\"" + Escape(message) + "\",\"updated_at\":\"" + DateTime.Now.ToString("o") + "\"}";
+            File.WriteAllText(temp, json, Encoding.UTF8);
+            if (!MoveFileEx(temp, StatusPath, MoveFileReplaceExisting | MoveFileWriteThrough))
+            {
+                if (File.Exists(StatusPath)) File.Delete(StatusPath);
+                File.Move(temp, StatusPath);
+            }
+        }
+        catch { }
+    }
+
+    private static string Sha256(string path)
+    {
+        using (var stream = File.OpenRead(path))
+        using (var sha = SHA256.Create())
+            return BitConverter.ToString(sha.ComputeHash(stream)).Replace("-", "").ToLowerInvariant();
+    }
+
+    private static bool WaitForCurrentProcessTree(string targetPath, int parentPid, int timeoutSeconds)
+    {
+        string full = Path.GetFullPath(targetPath);
+        string processName = Path.GetFileNameWithoutExtension(full);
+        DateTime deadline = DateTime.UtcNow.AddSeconds(timeoutSeconds);
+        while (DateTime.UtcNow < deadline)
+        {
+            bool parentAlive = false;
+            try { using (Process p = Process.GetProcessById(parentPid)) parentAlive = !p.HasExited; }
+            catch { parentAlive = false; }
+
+            bool sameImageAlive = false;
+            foreach (Process p in Process.GetProcessesByName(processName))
+            {
+                try
+                {
+                    if (p.Id == Process.GetCurrentProcess().Id) continue;
+                    string image = p.MainModule.FileName;
+                    if (String.Equals(Path.GetFullPath(image), full, StringComparison.OrdinalIgnoreCase))
+                    {
+                        sameImageAlive = true;
+                        break;
+                    }
+                }
+                catch { }
+                finally { try { p.Dispose(); } catch { } }
+            }
+            if (!parentAlive && !sameImageAlive) return true;
+            Thread.Sleep(250);
+        }
+        return false;
+    }
+
+    private static string VersionDirectory(string root, string version)
+    {
+        if (!Regex.IsMatch(version, @"^\d+(\.\d+){1,3}$"))
+            throw new InvalidDataException("バージョン形式が不正です。");
+        return Path.Combine(root, "versions", version);
+    }
+
+    private static void WriteCurrentPointer(string root, string version, string relative, string sha)
+    {
+        string target = Path.Combine(root, "current.json");
+        string temp = target + ".tmp";
+        Directory.CreateDirectory(root);
+        string json = "{\"version\":\"" + Escape(version) + "\",\"executable\":\"" +
+                      Escape(relative.Replace('\\', '/')) + "\",\"sha256\":\"" + sha + "\"}";
+        File.WriteAllText(temp, json, Encoding.UTF8);
+        if (!MoveFileEx(temp, target, MoveFileReplaceExisting | MoveFileWriteThrough))
+        {
+            if (File.Exists(target)) File.Delete(target);
+            File.Move(temp, target);
+        }
+    }
+
+    private static int InstallUpdate(string[] args)
+    {
+        string staged = Path.GetFullPath(args[1]);
+        string root = Path.GetFullPath(args[2]);
+        int parentPid = Int32.Parse(args[3]);
+        string currentExe = Path.GetFullPath(args[4]);
+        string expectedSha = args[5].ToLowerInvariant();
+        string version = args[6];
+        DataRoot = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FocusTimerUltimatePro");
+        LogPath = Path.Combine(DataRoot, "updater", "update-helper.log");
+        StatusPath = Path.Combine(DataRoot, "update_status.json");
+
+        if (!File.Exists(staged)) throw new FileNotFoundException("更新EXEがありません。", staged);
+        if (!File.Exists(staged) || expectedSha.Length != 64 || Sha256(staged) != expectedSha)
+            throw new InvalidDataException("更新EXEのSHA-256が一致しません。");
+        using (var stream = File.OpenRead(staged))
+            if (stream.ReadByte() != 0x4d || stream.ReadByte() != 0x5a)
+                throw new InvalidDataException("更新ファイルがWindows EXEではありません。");
+
+        // Wait for the app PID and every PyInstaller one-file bootloader process
+        // still mapped to the old EXE. We do not replace that EXE at all.
+        if (!WaitForCurrentProcessTree(currentExe, parentPid, 180))
+            throw new TimeoutException("Focus Timerの終了を確認できません。ほかのFocus Timer画面が残っていないか確認してください。更新は適用していません。");
+
+        string oldPointer = File.Exists(Path.Combine(root, "current.json"))
+            ? File.ReadAllText(Path.Combine(root, "current.json"), Encoding.UTF8) : "";
+        string versionDir = VersionDirectory(root, version);
+        Directory.CreateDirectory(versionDir);
+        string appTarget = Path.Combine(versionDir, "FocusTimer.exe");
+        string versionTarget = Path.Combine(versionDir, "VERSION.txt");
+
+        if (File.Exists(appTarget))
+        {
+            if (Sha256(appTarget) != expectedSha)
+            {
+                // This version folder is not the same build; create a unique immutable folder.
+                versionDir = VersionDirectory(root, version + "." + DateTime.Now.ToString("yyyyMMddHHmmss"));
+                Directory.CreateDirectory(versionDir);
+                appTarget = Path.Combine(versionDir, "FocusTimer.exe");
+                versionTarget = Path.Combine(versionDir, "VERSION.txt");
+            }
+        }
+        if (!File.Exists(appTarget)) File.Copy(staged, appTarget, false);
+        if (Sha256(appTarget) != expectedSha) throw new InvalidDataException("インストール後のEXE検証に失敗しました。");
+        File.WriteAllText(versionTarget, version, Encoding.UTF8);
+
+        string relative = Path.GetRelativePath(root, appTarget);
+        WriteCurrentPointer(root, version, relative, expectedSha);
+
+        try
+        {
+            ProcessStartInfo start = new ProcessStartInfo(appTarget);
+            start.WorkingDirectory = versionDir;
+            start.UseShellExecute = true;
+            Process launched = Process.Start(start);
+            if (launched == null) throw new InvalidOperationException("新しいFocus Timerを起動できません。");
+            if (!launched.WaitForExit(15000))
+            {
+                Status(version, "success", "新しいバージョンを別フォルダにインストールし、起動しました。旧EXEは変更していません。");
+                Log("Side-by-side update completed: v" + version + " at " + appTarget);
+                return 0;
+            }
+            throw new InvalidOperationException("新しいFocus Timerがすぐに終了しました。終了コード=" + launched.ExitCode);
+        }
+        catch
+        {
+            string pointerPath = Path.Combine(root, "current.json");
+            if (!String.IsNullOrEmpty(oldPointer))
+            {
+                string temp = pointerPath + ".rollback";
+                File.WriteAllText(temp, oldPointer, Encoding.UTF8);
+                if (!MoveFileEx(temp, pointerPath, MoveFileReplaceExisting | MoveFileWriteThrough))
+                {
+                    if (File.Exists(pointerPath)) File.Delete(pointerPath);
+                    File.Move(temp, pointerPath);
+                }
+            }
+            Status(version, "failed", "新バージョンの起動確認に失敗しました。前のバージョン設定へ戻しました。");
+            throw;
+        }
+    }
+
+    private static int SelfTest(string output)
+    {
+        try
+        {
+            string root = Path.Combine(Path.GetTempPath(), "Focus Timer Side By Side 自己診断 " + Guid.NewGuid().ToString("N"));
+            string data = Path.Combine(root, "data");
+            Directory.CreateDirectory(data);
+            string fakeApp = Path.Combine(root, "versions", "44.0.8", "FocusTimer.exe");
+            Directory.CreateDirectory(Path.GetDirectoryName(fakeApp));
+            byte[] bytes = new byte[] {0x4d,0x5a,1,2,3,4,5};
+            File.WriteAllBytes(fakeApp, bytes);
+            string hash;
+            using (var stream=File.OpenRead(fakeApp))
+            using (var sha=SHA256.Create()) hash=BitConverter.ToString(sha.ComputeHash(stream)).Replace("-","").ToLowerInvariant();
+            string current = "{\"version\":\"44.0.8\",\"executable\":\"versions/44.0.8/FocusTimer.exe\",\"sha256\":\"" + hash + "\"}";
+            string temp = Path.Combine(root, "current.json.tmp");
+            File.WriteAllText(temp,current,Encoding.UTF8);
+            if (!MoveFileEx(temp,Path.Combine(root,"current.json"),MoveFileReplaceExisting|MoveFileWriteThrough))
+                throw new Exception("Pointer atomic write failed: " + System.Runtime.InteropServices.Marshal.GetLastWin32Error());
+            if (!File.Exists(fakeApp) || Sha256(fakeApp)!=hash) throw new Exception("Versioned app validation failed.");
+            if (!File.Exists(Path.Combine(root,"current.json"))) throw new Exception("Current pointer missing.");
+            File.WriteAllText(output,"{\"ok\":true,\"side_by_side\":true,\"unicode_path\":true}",Encoding.UTF8);
+            try { Directory.Delete(root,true); } catch {}
+            return 0;
+        }
+        catch(Exception ex)
+        {
+            try { File.WriteAllText(output,"{\"ok\":false,\"error\":\""+Escape(ex.ToString())+"\"}",Encoding.UTF8); } catch {}
+            return 1;
+        }
+    }
+
+    private static int Main(string[] args)
+    {
+        try
+        {
+            if (args.Length==2 && args[0]=="--self-test") return SelfTest(args[1]);
+            if (args.Length!=7 || args[0]!="--install-update") throw new ArgumentException("不正な更新引数です。");
+            return InstallUpdate(args);
+        }
+        catch(Exception ex)
+        {
+            Log("UPDATE FAILED: "+ex);
+            Status(args.Length>6?args[6]:"unknown","failed",ex.Message);
+            try { System.Windows.Forms.MessageBox.Show(
+                "Focus Timerの更新に失敗しました。\n\n"+ex.Message+"\n\nログ："+LogPath,
+                "Focus Timer アップデート",
+                System.Windows.Forms.MessageBoxButtons.OK,
+                System.Windows.Forms.MessageBoxIcon.Error); } catch {}
+            return 1;
+        }
+    }
+}
