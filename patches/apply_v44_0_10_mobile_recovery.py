@@ -675,5 +675,106 @@ if 'function rebaseQueuedActions()' not in source or 'function exportQueuedActio
 if 'mobile_sync_recovery' not in source:
     raise SystemExit('PC-side recovery snapshot path is missing.')
 
+
+# Additional crash/relaunch guard: do not enter an indefinite wait for a normal
+# app restart, but do restore a persisted in-progress mobile sync transaction.
+old = '''MOBILE_SERVER_DEFAULT_PORT = 8765
+# A long PC suspend is treated as an incomplete mobile-sync transaction.'''
+new = '''MOBILE_SERVER_DEFAULT_PORT = 8765
+# This marker distinguishes a Windows sleep/resume from a normal app restart.
+MOBILE_PROCESS_STARTED_AT = datetime.now()
+# A long PC suspend is treated as an incomplete mobile-sync transaction.'''
+if source.count(old) != 1:
+    raise SystemExit('Could not add the app-session start marker.')
+source = source.replace(old, new, 1)
+
+old = '''        not _mobile_recovery_active
+        and last_tick_for_gap is not None
+        and (now() - last_tick_for_gap).total_seconds() >= MOBILE_RECOVERY_GAP_SECONDS'''
+new = '''        not _mobile_recovery_active
+        and last_tick_for_gap is not None
+        and last_tick_for_gap >= MOBILE_PROCESS_STARTED_AT - timedelta(seconds=2)
+        and (now() - last_tick_for_gap).total_seconds() >= MOBILE_RECOVERY_GAP_SECONDS'''
+if source.count(old) != 1:
+    raise SystemExit('Could not scope HTTP-side recovery detection to the current app session.')
+source = source.replace(old, new, 1)
+
+old = '''    global _mobile_recovery_active
+    global _mobile_recovery_started_perf'''
+new = '''    global _mobile_recovery_active
+    global _mobile_recovery_started_perf
+    global _mobile_recovery_checkpoint_path'''
+if source.count(old) != 1:
+    raise SystemExit('Could not add recovery checkpoint global to tick().')
+source = source.replace(old, new, 1)
+
+old = '''    if not _mobile_recovery_active:
+        last_dt = parse_dt(data.get("last_tick_at", ""))
+        if last_dt is not None and (current_dt - last_dt).total_seconds() >= MOBILE_RECOVERY_GAP_SECONDS:
+            _mobile_recovery_active = True
+            _mobile_recovery_started_perf = current_perf'''
+new = '''    if not _mobile_recovery_active:
+        checkpoint_name = str(data.get("mobile_recovery_checkpoint", "")).strip()
+        if checkpoint_name:
+            _mobile_recovery_active = True
+            _mobile_recovery_started_perf = current_perf
+            checkpoint_candidate = os.path.join(
+                os.path.dirname(os.path.abspath(FILE)),
+                "mobile_sync_recovery",
+                os.path.basename(checkpoint_name),
+            )
+            if os.path.isfile(checkpoint_candidate):
+                _mobile_recovery_checkpoint_path = checkpoint_candidate
+
+    if not _mobile_recovery_active:
+        last_dt = parse_dt(data.get("last_tick_at", ""))
+        if (
+            last_dt is not None
+            and last_dt >= MOBILE_PROCESS_STARTED_AT - timedelta(seconds=2)
+            and (current_dt - last_dt).total_seconds() >= MOBILE_RECOVERY_GAP_SECONDS
+        ):
+            _mobile_recovery_active = True
+            _mobile_recovery_started_perf = current_perf'''
+if source.count(old) != 1:
+    raise SystemExit('Could not restore persisted mobile recovery hold in tick().')
+source = source.replace(old, new, 1)
+
+# The persistent checkpoint marker remains set across a crash while batches
+# are still being applied. Clear it only as part of the final durable save.
+old = '''        if not save():
+            raise RuntimeError("復帰後の時間精算を保存できません。スマホ側の同期記録は保持しています。")
+        _mobile_recovery_active = False'''
+new = '''        previous_checkpoint = data.get("mobile_recovery_checkpoint", "")
+        data["mobile_recovery_checkpoint"] = ""
+        if not save():
+            data["mobile_recovery_checkpoint"] = previous_checkpoint
+            raise RuntimeError("復帰後の時間精算を保存できません。スマホ側の同期記録は保持しています。")
+        _mobile_recovery_active = False'''
+if source.count(old) != 1:
+    raise SystemExit('Could not make recovery checkpoint removal part of the final save.')
+source = source.replace(old, new, 1)
+
+# A failed manual skip must restore the mirrored global mode as well as data.
+old = '''    before = copy.deepcopy(data)
+    backup_tmp = backup_path + ".tmp"'''
+new = '''    before = copy.deepcopy(data)
+    before_mode = mode
+    backup_tmp = backup_path + ".tmp"'''
+if source.count(old) != 1:
+    raise SystemExit('Could not snapshot mode for recovery skip rollback.')
+source = source.replace(old, new, 1)
+old = '''        data.clear()
+        data.update(before)
+        try:
+            shutil.copy2(backup_path, FILE)'''
+new = '''        data.clear()
+        data.update(before)
+        mode = before_mode
+        try:
+            shutil.copy2(backup_path, FILE)'''
+if source.count(old) != 1:
+    raise SystemExit('Could not restore mode during recovery skip rollback.')
+source = source.replace(old, new, 1)
+
 APP.write_text(source, encoding='utf-8', newline='')
 print('Applied v44.0.10 indefinite mobile sync recovery, queue journal, export and explicit rebase/skip.')
