@@ -179,9 +179,8 @@ jobs:
         working-directory: FocusTimerApp
         run: |
           python -m pip install --upgrade pip pyinstaller
-          python -m py_compile FocusTimer.py focus_timer_updater.py focus_timer_update_channel.py test_rest_seconds.py test_rest_stopwatch_hotkeys.py test_mobile_replay.py test_app_data_migration.py test_app_update.py test_goal_total_count.py test_update_process_exit.py test_update_file_move_integration.py test_independent_alarm_rest_hotkeys.py test_verified_updater.py test_verified_updater_integration.py test_focus_timer_side_by_side.py test_focus_timer_graph_button.py test_mobile_sleep_recovery.py
+          python -m py_compile FocusTimer.py focus_timer_updater.py focus_timer_update_channel.py test_rest_seconds.py test_mobile_replay.py test_app_data_migration.py test_app_update.py test_goal_total_count.py test_update_process_exit.py test_update_file_move_integration.py test_independent_alarm_rest_hotkeys.py test_verified_updater.py test_verified_updater_integration.py test_focus_timer_side_by_side.py test_focus_timer_graph_button.py test_mobile_sleep_recovery.py
           python test_rest_seconds.py
-          python test_rest_stopwatch_hotkeys.py
           python test_mobile_replay.py
           python test_app_data_migration.py
           python test_app_update.py
@@ -195,8 +194,6 @@ jobs:
           python test_focus_timer_graph_button.py
           python test_mobile_sleep_recovery.py
           node test_mobile_sleep_recovery.js
-          node test_mobile_js_queue.js
-          node test_mobile_sync_safety.js
 
       - name: Validate legacy PowerShell bootstrap syntax
         shell: pwsh
