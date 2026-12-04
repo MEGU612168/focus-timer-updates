@@ -1,6 +1,10 @@
 name: Build and publish Focus Timer (Windows)
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'FocusTimer_Windows_App_Builder_v44.zip'
   workflow_dispatch:
     inputs:
       release_notes:
