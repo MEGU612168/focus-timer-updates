@@ -195,8 +195,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "FocusTimerUpdater.exe compilation failed." }
           $helper = (Resolve-Path 'FocusTimerApp\dist\FocusTimerUpdater.exe').Path
           $selfTest = Join-Path $env:RUNNER_TEMP 'Focus Timer updater self test 自己診断.json'
-          & $helper --self-test $selfTest
-          if ($LASTEXITCODE -ne 0) { throw "Native updater self-test failed." }
+          $selfTestProcess = Start-Process -FilePath $helper -ArgumentList @('--self-test', $selfTest) -Wait -PassThru
+          if ($selfTestProcess.ExitCode -ne 0) { throw "Native updater self-test failed. Exit=$($selfTestProcess.ExitCode)" }
           if (!(Test-Path $selfTest)) { throw "Native updater self-test result is missing." }
           $result = Get-Content -LiteralPath $selfTest -Raw | ConvertFrom-Json
           if (!$result.ok -or !$result.move_file_ex -or !$result.unicode_path) {
