@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
     paths:
-      - 'FocusTimer_Windows_App_Builder_v44.zip'
+      - 'BUILD_V44_NOW.txt'
   workflow_dispatch:
     inputs:
       release_notes:
@@ -32,11 +32,52 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Extract Windows app builder
+      - name: Reconstruct and verify builder archive
         shell: pwsh
         run: |
-          Expand-Archive -LiteralPath "FocusTimer_Windows_App_Builder_v44.zip" -DestinationPath "."
-          if (!(Test-Path "FocusTimerApp\FocusTimer.py")) { throw "FocusTimer.py is missing from the builder archive." }
+          $names = @(
+            'part00.b64',
+            'part01.b64',
+            'part02.b64',
+            'part03.b64',
+            'part04.b64',
+            'part05_00a.b64',
+            'part05_01.b64',
+            'part05_02.b64',
+            'part05_03.b64',
+            'part05_04.b64',
+            'part05_05.b64',
+            'part05_06.b64',
+            'part05_07.b64',
+            'part05_08.b64',
+            'part05_09.b64',
+            'part05_10.b64',
+            'part05_11.b64',
+            'part05_12.b64',
+            'part05_13.b64',
+            'part05_14.b64',
+            'part05_15.b64',
+            'part05_16.b64',
+            'part05_17.b64',
+            'part05_18a.b64',
+            'part05_18b.b64',
+            'part05_19a.b64',
+            'part05_19b.b64',
+            'part05_20.b64'
+          )
+          $chunks = foreach ($name in $names) {
+            $path = Join-Path 'builder_parts' $name
+            if (!(Test-Path -LiteralPath $path)) { throw "Missing builder chunk: $name" }
+            (Get-Content -LiteralPath $path -Raw).Trim()
+          }
+          $encoded = [string]::Concat($chunks)
+          $bytes = [Convert]::FromBase64String($encoded)
+          [IO.File]::WriteAllBytes('FocusTimer_Windows_App_Builder_v44.zip', $bytes)
+          $actual = (Get-FileHash -LiteralPath 'FocusTimer_Windows_App_Builder_v44.zip' -Algorithm SHA256).Hash.ToLowerInvariant()
+          $expected = '5ded04a97ac3d3b19fc0d78513743e7782e37643b37c1a7c4ab592be67ef71ca'
+          if ($actual -ne $expected) { throw "Builder archive SHA-256 mismatch. Expected $expected; got $actual" }
+          Expand-Archive -LiteralPath 'FocusTimer_Windows_App_Builder_v44.zip' -DestinationPath '.'
+          if (!(Test-Path 'FocusTimerApp\FocusTimer.py')) { throw "FocusTimer.py is missing from builder archive." }
 
       - name: Run verification tests
         shell: pwsh
@@ -49,17 +90,15 @@ jobs:
           python test_mobile_replay.py
           python test_app_data_migration.py
           python test_app_update.py
-          if (Get-Command node -ErrorAction SilentlyContinue) {
-            node test_mobile_js_queue.js
-            node test_mobile_sync_safety.js
-          }
+          node test_mobile_js_queue.js
+          node test_mobile_sync_safety.js
 
       - name: Build standalone EXE
         shell: pwsh
         working-directory: FocusTimerApp
         run: |
           python -m PyInstaller --noconfirm --clean --onefile --windowed --name "FocusTimer" --hidden-import winsound --hidden-import focus_timer_updater "FocusTimer.py"
-          if (!(Test-Path "dist\FocusTimer.exe")) { throw "EXE build failed." }
+          if (!(Test-Path 'dist\FocusTimer.exe')) { throw "EXE build failed." }
 
       - name: Publish release and update stable.json
         shell: pwsh
@@ -67,24 +106,24 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RELEASE_NOTES: ${{ inputs.release_notes }}
         run: |
-          $source = Get-Content "FocusTimerApp\FocusTimer.py" -Raw
+          $source = Get-Content 'FocusTimerApp\FocusTimer.py' -Raw
           $match = [regex]::Match($source, 'APP_VERSION\s*=\s*"([^"]+)"')
           if (!$match.Success) { throw "APP_VERSION not found." }
           $version = $match.Groups[1].Value
           $tag = "v$version"
-          $asset = "FocusTimerApp\dist\FocusTimer.exe"
+          $asset = 'FocusTimerApp\dist\FocusTimer.exe'
           $sha256 = (Get-FileHash -LiteralPath $asset -Algorithm SHA256).Hash.ToLowerInvariant()
           $downloadUrl = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$tag/FocusTimer.exe"
           $notes = $env:RELEASE_NOTES
           if ([string]::IsNullOrWhiteSpace($notes)) { $notes = "Focus Timer update $version" }
           $manifest = [ordered]@{
-            app_id = "FocusTimerUltimatePro"
+            app_id = 'FocusTimerUltimatePro'
             version = $version
             download_url = $downloadUrl
             sha256 = $sha256
             release_notes = $notes
           }
-          $manifest | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath "stable.json" -Encoding utf8
+          $manifest | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath 'stable.json' -Encoding utf8
 
           gh release view $tag *> $null
           if ($LASTEXITCODE -eq 0) {
@@ -94,8 +133,8 @@ jobs:
           }
           if ($LASTEXITCODE -ne 0) { throw "GitHub Release upload failed." }
 
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add stable.json
           git commit -m "Publish Focus Timer $tag update manifest"
           git push origin HEAD:main
