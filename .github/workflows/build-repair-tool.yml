@@ -9,13 +9,10 @@ on:
 permissions:
   contents: write
 
-concurrency:
-  group: focus-timer-recovery-tool
-  cancel-in-progress: false
-
 jobs:
   build-recovery-installer:
     runs-on: windows-latest
+    timeout-minutes: 20
     steps:
       - name: Checkout
         uses: actions/checkout@v4
