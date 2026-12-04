@@ -98,10 +98,14 @@ def _update_queue_tick():
 '''
 source = source[:start] + replacement + source[end:]
 
-source = source.replace(
-    'opt.add_command(label="アップデート元を設定", command=open_update_source_settings)\n',
-    ''
+old_source_menu = '''opt.add_command(
+    label="アップデート元を設定",
+    command=open_update_source_settings,
 )
+'''
+if source.count(old_source_menu) != 1:
+    raise SystemExit("Could not uniquely locate the obsolete manual update-source menu.")
+source = source.replace(old_source_menu, "", 1)
 if 'APP_VERSION = "44.0.7"' not in source:
     raise SystemExit("Version bump to v44.0.7 failed.")
 if "start_stable_update_check(" not in source:
