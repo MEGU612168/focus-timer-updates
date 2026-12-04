@@ -339,6 +339,32 @@ jobs:
           $br = Get-Content -LiteralPath $bridgeCheck -Raw | ConvertFrom-Json
           if (!$br.ok -or $br.embedded_setup_bytes -lt 1048576) { throw "Bridge does not contain the full setup." }
 
+      - name: Integration-test one-click legacy bridge installation and launch
+        shell: pwsh
+        run: |
+          $bridge = (Resolve-Path 'FocusTimerApp\dist\FocusTimerBridge.exe').Path
+          $bridgeProc = Start-Process -FilePath $bridge -Wait -PassThru
+          if ($bridgeProc.ExitCode -ne 0) { throw "Legacy one-click bridge failed. Exit=$($bridgeProc.ExitCode)" }
+
+          $installRoot = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Programs\FocusTimerUltimatePro'
+          $launcher = Join-Path $installRoot 'FocusTimerLauncher.exe'
+          $installedApp = Join-Path $installRoot 'versions\44.0.8\FocusTimer.exe'
+          $pointer = Join-Path $installRoot 'current.json'
+          if (!(Test-Path $launcher) -or !(Test-Path $installedApp) -or !(Test-Path $pointer)) {
+            throw "Legacy bridge did not install the versioned Focus Timer application."
+          }
+
+          $launchCheck = Join-Path $env:RUNNER_TEMP 'ft-bridge-install-validation.json'
+          $check = Start-Process -FilePath $launcher -ArgumentList @('--validate-install', $launchCheck) -Wait -PassThru
+          if ($check.ExitCode -ne 0 -or !(Test-Path $launchCheck)) { throw "Bridge-installed launcher validation failed." }
+          $result = Get-Content -LiteralPath $launchCheck -Raw | ConvertFrom-Json
+          if (!$result.ok -or $result.version -ne '44.0.8') { throw "Bridge installed an invalid current version." }
+
+          Start-Sleep -Seconds 3
+          $running = @(Get-Process -Name 'FocusTimer' -ErrorAction SilentlyContinue)
+          if ($running.Count -eq 0) { throw "The one-click bridge installed the app but did not launch Focus Timer." }
+          $running | Stop-Process -Force -ErrorAction SilentlyContinue
+
       - name: Assemble versioned stable package and legacy bridge manifest
         shell: pwsh
         env:
