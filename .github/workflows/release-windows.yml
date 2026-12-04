@@ -10,7 +10,7 @@ on:
       release_notes:
         description: "Release notes shown by the in-app updater"
         required: true
-        default: "更新処理を再構築。EXEのSHA-256確認、Windows標準の置換API、失敗時の旧EXE復元、更新後の起動確認を追加。REST時はIndependent Alarmのみ自動表示。F5で隠す、F6で自動表示ON/OFF。"
+        default: "Pigeon Poker方式の安定版更新へ移行。stable.json、SHA-256検証付きZIP、独立Windows更新ヘルパーで更新。REST時はIndependent Alarmを使用し、F5/F6で操作。"
 
 concurrency:
   group: focus-timer-windows-release
@@ -90,7 +90,7 @@ jobs:
           $source = Get-Content 'FocusTimerApp\FocusTimer.py' -Raw
           if ($source -notmatch 'APP_VERSION\s*=\s*"44\.0\.2"') { throw "v44.0.2 patch was not applied." }
 
-      - name: Apply v44.0.3 persistent goal counter and safe updater
+      - name: Apply v44.0.3 persistent goal counter
         shell: pwsh
         run: |
           python patches/apply_v44_0_3_patch.py
@@ -100,17 +100,16 @@ jobs:
           Copy-Item -LiteralPath 'patches/test_goal_total_count.py' -Destination 'FocusTimerApp\test_goal_total_count.py' -Force
           Copy-Item -LiteralPath 'patches/test_updater_single_instance.py' -Destination 'FocusTimerApp\test_update_process_exit.py' -Force
 
-      - name: Apply v44.0.4 path-safe updater
+      - name: Apply v44.0.4 path-safe legacy updater
         shell: pwsh
         run: |
           python patches/apply_v44_0_4_patch.py
           $source = Get-Content 'FocusTimerApp\FocusTimer.py' -Raw
           if ($source -notmatch 'APP_VERSION\s*=\s*"44\.0\.4"') { throw "v44.0.4 patch was not applied." }
-          if ($source -notmatch 'APP_VERSION\s*=\s*"44\.0\.4"') { throw "Version check failed." }
           Copy-Item -LiteralPath 'patches/test_updater_single_instance_v4.py' -Destination 'FocusTimerApp\test_update_process_exit.py' -Force
           Copy-Item -LiteralPath 'patches/test_update_file_move_integration.py' -Destination 'FocusTimerApp\test_update_file_move_integration.py' -Force
 
-      - name: Apply v44.0.5 Independent Alarm REST and F5/F6 behavior
+      - name: Apply v44.0.5 Independent Alarm F5/F6 behavior
         shell: pwsh
         run: |
           python patches/apply_v44_0_5_patch.py
@@ -122,22 +121,32 @@ jobs:
           Copy-Item -LiteralPath 'patches/test_verified_updater.py' -Destination 'FocusTimerApp\test_verified_updater.py' -Force
           Copy-Item -LiteralPath 'patches/test_verified_updater_integration.py' -Destination 'FocusTimerApp\test_verified_updater_integration.py' -Force
 
-      - name: Apply v44.0.6 verified in-app updater
+      - name: Apply v44.0.6 legacy update bootstrap
         shell: pwsh
         run: |
           python patches/apply_v44_0_6_patch.py
           $source = Get-Content 'FocusTimerApp\FocusTimer.py' -Raw
           if ($source -notmatch 'APP_VERSION\s*=\s*"44\.0\.6"') { throw "v44.0.6 patch was not applied." }
-          if ($source -notmatch '"-ExpectedSha256", manifest\["sha256"\]') { throw "Updater SHA-256 argument missing." }
+          if ($source -notmatch '"-ExpectedSha256", manifest\["sha256"\]') { throw "Legacy bootstrap SHA argument is missing." }
           Copy-Item -LiteralPath 'patches/test_verified_updater.py' -Destination 'FocusTimerApp\test_verified_updater.py' -Force
           Copy-Item -LiteralPath 'patches/test_verified_updater_integration.py' -Destination 'FocusTimerApp\test_verified_updater_integration.py' -Force
 
-      - name: Run verification tests
+      - name: Apply v44.0.7 Pigeon-style one-click updater
+        shell: pwsh
+        run: |
+          python patches/apply_v44_0_7_pigeon_updater.py
+          $source = Get-Content 'FocusTimerApp\FocusTimer.py' -Raw
+          if ($source -notmatch 'APP_VERSION\s*=\s*"44\.0\.7"') { throw "v44.0.7 patch was not applied." }
+          if ($source -notmatch 'start_stable_update_check\(') { throw "Pigeon-style updater is not connected to the update button." }
+          if (!(Test-Path 'FocusTimerApp\focus_timer_update_channel.py')) { throw "Stable updater module is missing." }
+          if (!(Test-Path 'FocusTimerApp\test_focus_timer_pigeon_updater.py')) { throw "Updater tests are missing." }
+
+      - name: Run application and updater tests
         shell: pwsh
         working-directory: FocusTimerApp
         run: |
           python -m pip install --upgrade pip pyinstaller
-          python -m py_compile FocusTimer.py focus_timer_updater.py test_rest_seconds.py test_rest_stopwatch_hotkeys.py test_mobile_replay.py test_app_data_migration.py test_app_update.py test_goal_total_count.py test_update_process_exit.py test_update_file_move_integration.py test_independent_alarm_rest_hotkeys.py
+          python -m py_compile FocusTimer.py focus_timer_updater.py focus_timer_update_channel.py test_rest_seconds.py test_rest_stopwatch_hotkeys.py test_mobile_replay.py test_app_data_migration.py test_app_update.py test_goal_total_count.py test_update_process_exit.py test_update_file_move_integration.py test_independent_alarm_rest_hotkeys.py test_verified_updater.py test_verified_updater_integration.py test_focus_timer_pigeon_updater.py test_stable_update_contract.py
           python test_rest_seconds.py
           python test_rest_stopwatch_hotkeys.py
           python test_mobile_replay.py
@@ -149,66 +158,85 @@ jobs:
           python test_independent_alarm_rest_hotkeys.py
           python test_verified_updater.py
           python test_verified_updater_integration.py
+          python test_focus_timer_pigeon_updater.py
+          python test_stable_update_contract.py
           node test_mobile_js_queue.js
           node test_mobile_sync_safety.js
 
-
-      - name: Validate generated PowerShell updater syntax
+      - name: Validate legacy PowerShell bootstrap syntax
         shell: pwsh
         working-directory: FocusTimerApp
         run: |
-          python -c "from focus_timer_updater import build_powershell_update_script; open('update_script_syntax_check.ps1','w',encoding='utf-8').write(build_powershell_update_script())"
+          python -c "from focus_timer_updater import build_powershell_update_script; open('legacy_update_script_check.ps1','w',encoding='utf-8').write(build_powershell_update_script())"
           $tokens = $null
           $errors = $null
-          [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path 'update_script_syntax_check.ps1'), [ref]$tokens, [ref]$errors) | Out-Null
+          [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path 'legacy_update_script_check.ps1'), [ref]$tokens, [ref]$errors) | Out-Null
           if ($errors.Count -gt 0) {
             $errors | ForEach-Object { Write-Error $_.ToString() }
-            throw "PowerShell updater syntax validation failed."
+            throw "Legacy bootstrap syntax validation failed."
           }
 
-      - name: Build standalone EXE
+      - name: Build standalone Focus Timer application
         shell: pwsh
         working-directory: FocusTimerApp
         run: |
-          python -m PyInstaller --noconfirm --clean --onefile --windowed --name "FocusTimer" --hidden-import winsound --hidden-import focus_timer_updater "FocusTimer.py"
-          if (!(Test-Path 'dist\FocusTimer.exe')) { throw "EXE build failed." }
+          python -m PyInstaller --noconfirm --clean --onefile --windowed --name "FocusTimer" --hidden-import winsound --hidden-import focus_timer_updater --hidden-import focus_timer_update_channel "FocusTimer.py"
+          if (!(Test-Path 'dist\FocusTimer.exe')) { throw "FocusTimer.exe build failed." }
 
-      - name: Publish release and update stable.json
+      - name: Build and self-test independent native updater helper
+        shell: pwsh
+        run: |
+          $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
+          if (!(Test-Path $csc)) {
+            $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework\v4.0.30319\csc.exe'
+          }
+          if (!(Test-Path $csc)) { throw "Microsoft C# compiler was not found." }
+          & $csc /nologo /optimize+ /target:winexe /out:FocusTimerApp\dist\FocusTimerUpdater.exe /reference:System.dll /reference:System.Core.dll patches\FocusTimerUpdater.cs
+          if ($LASTEXITCODE -ne 0) { throw "FocusTimerUpdater.exe compilation failed." }
+          $helper = (Resolve-Path 'FocusTimerApp\dist\FocusTimerUpdater.exe').Path
+          $selfTest = Join-Path $env:RUNNER_TEMP 'Focus Timer updater self test 自己診断.json'
+          & $helper --self-test $selfTest
+          if ($LASTEXITCODE -ne 0) { throw "Native updater self-test failed." }
+          if (!(Test-Path $selfTest)) { throw "Native updater self-test result is missing." }
+          $result = Get-Content -LiteralPath $selfTest -Raw | ConvertFrom-Json
+          if (!$result.ok -or !$result.move_file_ex -or !$result.unicode_path) {
+            throw "Native updater self-test returned an invalid result: $($result | ConvertTo-Json -Compress)"
+          }
+
+      - name: Assemble Pigeon-style stable package and dual-compatible manifest
         shell: pwsh
         env:
-          GH_TOKEN: ${{ github.token }}
-          RELEASE_NOTES: ${{ inputs.release_notes }}
+          RELEASE_NOTES: \${{ inputs.release_notes }}
         run: |
           $source = Get-Content 'FocusTimerApp\FocusTimer.py' -Raw
           $match = [regex]::Match($source, 'APP_VERSION\s*=\s*"([^"]+)"')
           if (!$match.Success) { throw "APP_VERSION not found." }
+          $env:FOCUS_TIMER_VERSION = $match.Groups[1].Value
+          python patches/create_stable_update_package.py
+
+      - name: Publish app and native helper, then commit stable channel
+        shell: pwsh
+        env:
+          GH_TOKEN: \${{ github.token }}
+          RELEASE_NOTES: \${{ inputs.release_notes }}
+        run: |
+          $source = Get-Content 'FocusTimerApp\FocusTimer.py' -Raw
+          $match = [regex]::Match($source, 'APP_VERSION\s*=\s*"([^"]+)"')
           $version = $match.Groups[1].Value
           $tag = "v$version"
-          $asset = 'FocusTimerApp\dist\FocusTimer.exe'
-          $sha256 = (Get-FileHash -LiteralPath $asset -Algorithm SHA256).Hash.ToLowerInvariant()
-          $downloadUrl = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$tag/FocusTimer.exe"
-          $notes = $env:RELEASE_NOTES
-          if ([string]::IsNullOrWhiteSpace($notes)) { $notes = "更新処理を再構築。EXEのSHA-256確認、Windows標準の置換API、失敗時の旧EXE復元、更新後の起動確認を追加。REST時はIndependent Alarmのみ自動表示。F5で隠す、F6で自動表示ON/OFF。" }
-          $manifest = [ordered]@{
-            app_id = 'FocusTimerUltimatePro'
-            version = $version
-            download_url = $downloadUrl
-            sha256 = $sha256
-            release_notes = $notes
-          }
-          $manifest | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath 'stable.json' -Encoding utf8
-
+          $appAsset = 'FocusTimerApp\dist\FocusTimer.exe'
+          $helperAsset = 'FocusTimerApp\dist\FocusTimerUpdater.exe'
           gh release view $tag *> $null
           if ($LASTEXITCODE -eq 0) {
-            gh release upload $tag $asset --clobber
+            gh release upload $tag $appAsset $helperAsset --clobber
           } else {
-            gh release create $tag $asset --title "Focus Timer $tag" --notes $notes --target main
+            gh release create $tag $appAsset $helperAsset --title "Focus Timer $tag" --notes $env:RELEASE_NOTES --target main
           }
           if ($LASTEXITCODE -ne 0) { throw "GitHub Release upload failed." }
 
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git pull --rebase origin main
-          git add stable.json
-          git commit -m "Publish Focus Timer $tag update manifest"
+          git add stable.json "releases/$version/payload-updater.zip.b64"
+          git commit -m "Publish Focus Timer v$version Pigeon-style stable update"
           git push origin HEAD:main
