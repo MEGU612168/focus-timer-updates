@@ -3,5 +3,5 @@
   "version": "44.0.2",
   "download_url": "https://github.com/MEGU612168/focus-timer-updates/releases/download/v44.0.2/FocusTimer.exe",
   "sha256": "6bdc340dd8c51f2071d8eea77428653f4391fccb3ce3e1cef29cc59b36e468ab",
-  "release_notes": "更新前の記録保存、残存プロセス終了待ち、バックアップ付きEXE差し替えを修正。"
+  "release_notes": "複数起動中のFocus Timerを通常終了させ、各記録を保存してから更新。全プロセス終了を確認し、強制終了せずバックアップ後にEXEを差し替え。"
 }
