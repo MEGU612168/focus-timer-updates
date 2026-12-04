@@ -2,3 +2,5 @@ Build Focus Timer ULTIMATE PRO v44.0.1 with the corrected in-app updater.
 Builder archive SHA-256: 5ded04a97ac3d3b19fc0d78513743e7782e37643b37c1a7c4ab592be67ef71ca
 
 Retry v44.0.1 build after correcting patch root path.
+
+Retry v44.0.1 build with line-ending preservation enabled.
