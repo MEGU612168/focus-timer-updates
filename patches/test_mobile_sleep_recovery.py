@@ -66,7 +66,9 @@ class MobileSleepRecoveryTests(unittest.TestCase):
         batch = ast.get_source_segment(SOURCE, find_function("process_mobile_action_batch"))
         self.assertIn("copy.deepcopy(data)", checkpoint)
         self.assertIn("os.fsync(stream.fileno())", checkpoint)
-        self.assertIn("os.replace(temp_path, backup_path)", checkpoint)
+        self.assertIn("os.replace(temp_path, checkpoint_path)", checkpoint)
+        self.assertIn('data["mobile_recovery_checkpoint"] = checkpoint_name', checkpoint)
+        self.assertIn("if not save():", checkpoint)
         self.assertLess(batch.index("_ensure_mobile_recovery_checkpoint()"), batch.index("for event_dt, _, event_id"))
 
     def test_pc_skip_has_pre_skip_backup_and_file_rollback(self):
