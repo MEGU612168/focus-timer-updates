@@ -127,14 +127,16 @@ def toggle_rest_alarm_setting():
     return apply_rest_alarm_setting(enabled)'''
 replace_once(old_functions, new_functions, "REST shortcut functions")
 
-replace_once(
-'''    if was_rest and data["settings"].get("stopwatch_on_rest", True):
+old_rest_stopwatch_hide = '''    if was_rest and data["settings"].get("stopwatch_on_rest", True):
         hide_stopwatch_window()
 
-''',
-"",
-"remove REST stopwatch hide in start_study",
-)
+'''
+old_rest_stopwatch_count = source.count(old_rest_stopwatch_hide)
+if old_rest_stopwatch_count != 2:
+    raise SystemExit(
+        f"Expected the old REST stopwatch hide block in Study and Sleep transitions, found {old_rest_stopwatch_count}"
+    )
+source = source.replace(old_rest_stopwatch_hide, "", 2)
 
 replace_once(
 '''    cancel_alarm(
@@ -172,14 +174,7 @@ replace_once(
 "start_rest display",
 )
 
-replace_once(
-'''    if was_rest and data["settings"].get("stopwatch_on_rest", True):
-        hide_stopwatch_window()
 
-''',
-"",
-"remove old stopwatch toggle in start_sleep",
-)
 
 replace_once(
 '''rest_stopwatch_auto_var = tk.BooleanVar(
