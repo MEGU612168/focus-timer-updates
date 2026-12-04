@@ -6,7 +6,10 @@ from repair_focus_timer import (
     _find_timer_data_files,
     _has_recovery_content,
     _merge_recovered_data,
+    close_running_focus_timer,
 )
+import inspect
+
 
 
 def confirmed_source():
@@ -130,6 +133,15 @@ class ConfirmedSourceRecoveryTests(unittest.TestCase):
             },
         }
         self.assertFalse(_has_recovery_content(empty))
+
+    def test_refuses_to_close_two_timer_windows_together(self):
+        source = inspect.getsource(close_running_focus_timer)
+        guard = source.index("if len(windows) > 1:")
+        close_request = source.index("request_graceful_close({main_pid})")
+        self.assertLess(guard, close_request)
+        self.assertIn("03:13:40・累計11回", source)
+        self.assertIn("05:51:35・累計17回", source)
+        self.assertIn("処理を中止しました", source)
 
 
 if __name__ == "__main__":
