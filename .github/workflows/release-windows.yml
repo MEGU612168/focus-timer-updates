@@ -10,7 +10,7 @@ on:
       release_notes:
         description: "Release notes shown by the in-app updater"
         required: true
-        default: "PCスリープ復帰後のスマホ未同期操作を保持し、同期完了までPC精算を保留。スマホ操作キューの二重保存・ログ書き出し・記録順の復旧・同期前PCデータの自動バックアップを追加。既存履歴・設定を維持。"
+        default: "PCスリープ復帰後のスマホ未同期操作を同期完了まで保留。操作キューの二重保存・破損時のログ書き出し・再接続時の再送を追加。同期前PCデータをバックアップし、同期をスキップして再開する場合もバックアップとロールバックを実行。押下時刻を正確に再現できない場合は元の時刻を記録したうえで、確認後にクリック順で復旧。"
 
 concurrency:
   group: focus-timer-windows-release-side-by-side-v3
