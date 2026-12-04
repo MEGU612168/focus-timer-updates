@@ -10,7 +10,7 @@ on:
       release_notes:
         description: "Release notes shown by the in-app updater"
         required: true
-        default: "複数起動中のFocus Timerを通常終了させてから更新。記録を保存し、バックアップ後にEXEを差し替え。全プロセス終了を待ち、強制終了はしない。"
+        default: "目標達成累計を起動時の履歴再集計で上書きしない。達成時だけ1回加算。複数起動中は競合防止のため更新を中止。"
 
 permissions:
   contents: write
@@ -101,7 +101,7 @@ jobs:
         working-directory: FocusTimerApp
         run: |
           python -m pip install --upgrade pip pyinstaller
-          python -m py_compile FocusTimer.py focus_timer_updater.py test_rest_seconds.py test_rest_stopwatch_hotkeys.py test_mobile_replay.py test_app_data_migration.py test_app_update.py test_update_process_exit.py
+          python -m py_compile FocusTimer.py focus_timer_updater.py test_rest_seconds.py test_rest_stopwatch_hotkeys.py test_mobile_replay.py test_app_data_migration.py test_app_update.py test_goal_total_count.py test_update_process_exit.py
           python test_rest_seconds.py
           python test_rest_stopwatch_hotkeys.py
           python test_mobile_replay.py
