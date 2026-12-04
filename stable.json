@@ -3,7 +3,7 @@
   "version": "44.0.7",
   "download_url": "https://github.com/MEGU612168/focus-timer-updates/releases/download/v44.0.7/FocusTimer.exe",
   "sha256": "8e36f44e9ef280cab53ac42a9f0ca08f8303d73c2f83a4954e885bc9790e0477",
-  "release_notes": "",
+  "release_notes": "更新方式をPigeon Pokerと同じ安定版ZIP方式に変更。stable.json取得、ZIP/EXE SHA-256検証、独立したWindows更新ヘルパーによるバックアップ付き差し替えと再起動。旧v44.0.6からの初回移行用に従来形式の更新情報も併記。REST時はIndependent Alarmを自動表示し、F5で隠す、F6で自動表示を切替。目標達成累計の保持も修正。",
   "schema_version": 1,
   "product": "focus-timer",
   "channel": "stable",
