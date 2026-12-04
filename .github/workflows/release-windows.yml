@@ -10,7 +10,7 @@ on:
       release_notes:
         description: "Release notes shown by the in-app updater"
         required: true
-        default: "更新方式を根本変更。実行中EXEを上書きせず、バージョン別フォルダに導入してLauncher経由で起動。v43以前は同じ更新ボタンから標準インストーラーへ移行。記録・設定・Independent Alarmを保持。"
+        default: "History内のグラフボタンを上部右端へ移動。TOPボタンの反対側から直接開けます。履歴・設定・更新方式は維持。"
 
 concurrency:
   group: focus-timer-windows-release-side-by-side-v3
