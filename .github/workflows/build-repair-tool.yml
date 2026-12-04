@@ -1,4 +1,4 @@
-name: Build Focus Timer confirmed-source recovery v2
+name: Build Focus Timer confirmed-source recovery v3
 
 on:
   push:
@@ -8,6 +8,10 @@ on:
 
 permissions:
   contents: write
+
+concurrency:
+  group: focus-timer-recovery-tool
+  cancel-in-progress: false
 
 jobs:
   build-recovery:
@@ -21,33 +25,33 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Install recovery-first source
+      - name: Install confirmed-source recovery code
         shell: pwsh
         run: |
           Copy-Item -LiteralPath 'patches/repair_focus_timer_confirmed_source_v3.py' -Destination 'repair_focus_timer.py' -Force
           Copy-Item -LiteralPath 'patches/test_repair_confirmed_source_v3.py' -Destination 'test_repair_confirmed_source_v3.py' -Force
 
-      - name: Verify exact-source recovery logic
+      - name: Verify exact-source selection, alarm preservation, and multi-window safety
         shell: pwsh
         run: |
           python -m py_compile repair_focus_timer.py test_repair_confirmed_source_v3.py test_repair_focus_timer.py
           python test_repair_confirmed_source_v3.py
           python test_repair_focus_timer.py
-          python -c "import repair_focus_timer; print('Recovery module import OK')"
+          python -c "import repair_focus_timer; print('Recovery tool import OK')"
 
       - name: Build standalone recovery tool
         shell: pwsh
         run: |
           python -m pip install --upgrade pip pyinstaller
-          python -m PyInstaller --noconfirm --clean --onefile --windowed --name "FocusTimer_Recovery_v2" repair_focus_timer.py
-          if (!(Test-Path 'dist\FocusTimer_Recovery_v2.exe')) { throw "FocusTimer_Recovery_v2.exe build failed." }
+          python -m PyInstaller --noconfirm --clean --onefile --windowed --name "FocusTimer_Recovery_v3" repair_focus_timer.py
+          if (!(Test-Path 'dist\FocusTimer_Recovery_v3.exe')) { throw "FocusTimer_Recovery_v3.exe build failed." }
 
-      - name: Attach v2 recovery tool to v44.0.2 release
+      - name: Attach v3 recovery tool to v44.0.3 release
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view v44.0.2
-          if ($LASTEXITCODE -ne 0) { throw "Target release v44.0.2 does not exist." }
-          gh release upload v44.0.2 dist\FocusTimer_Recovery_v2.exe --clobber
-          if ($LASTEXITCODE -ne 0) { throw "Recovery v2 upload failed." }
+          gh release view v44.0.3
+          if ($LASTEXITCODE -ne 0) { throw "Target release v44.0.3 does not exist." }
+          gh release upload v44.0.3 dist\FocusTimer_Recovery_v3.exe --clobber
+          if ($LASTEXITCODE -ne 0) { throw "Recovery v3 upload failed." }
