@@ -1,5 +1,1 @@
-Build Focus Timer ULTIMATE PRO v44.0.5. In REST, do not auto-show Stopwatch; show Independent Alarm only when independent_alarm_on_rest is enabled. F5 hides Independent Alarm without stopping its countdown. F6 toggles its REST auto-display and saves the setting. Migrate old stopwatch_on_rest setting once, then remove it. Test REST transitions, startup, mobile replay, migration, and hotkeys.
-
-Ensure Independent Alarm REST auto-display defaults to ON; do not copy old stopwatch_on_rest value.
-
-Retry v44.0.5 after fixing the two identical legacy transition blocks.
+Build Focus Timer ULTIMATE PRO v44.0.6 from v44.0.5. Preserve Independent Alarm F5/F6. Replace updater engine with staged EXE SHA-256 checks, Win32 MoveFileEx replace-existing, rollback-safe File.Move fallback, old EXE backup, extra-process detection, post-install SHA check, restart check, and update_status.json. Windows integration test with Unicode/spaces path. Do not publish unless every test passes.
