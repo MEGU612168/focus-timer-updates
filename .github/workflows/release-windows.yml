@@ -10,7 +10,7 @@ on:
       release_notes:
         description: "Release notes shown by the in-app updater"
         required: true
-        default: "更新前の記録保存、残存プロセス終了待ち、バックアップ付きEXE差し替えを修正。"
+        default: "複数起動中のFocus Timerを通常終了させてから更新。記録を保存し、バックアップ後にEXEを差し替え。全プロセス終了を待ち、強制終了はしない。"
 
 permissions:
   contents: write
@@ -79,12 +79,12 @@ jobs:
           Expand-Archive -LiteralPath 'FocusTimer_Windows_App_Builder_v44.zip' -DestinationPath '.'
           if (!(Test-Path 'FocusTimerApp\FocusTimer.py')) { throw "FocusTimer.py is missing from builder archive." }
 
-      - name: Apply v44.0.1 updater fix
+      - name: Apply v44.0.2 multi-instance updater
         shell: pwsh
         run: |
-          python patches/apply_v44_0_1_patch.py
+          python patches/apply_v44_0_2_patch.py
           $source = Get-Content 'FocusTimerApp\FocusTimer.py' -Raw
-          if ($source -notmatch 'APP_VERSION\s*=\s*"44\.0\.1"') { throw "v44.0.1 patch was not applied." }
+          if ($source -notmatch 'APP_VERSION\s*=\s*"44\.0\.2"') { throw "v44.0.2 patch was not applied." }
           if ($source -notmatch '更新前の記録保存に失敗') { throw "Pre-update save guard is missing." }
 
       - name: Run verification tests
