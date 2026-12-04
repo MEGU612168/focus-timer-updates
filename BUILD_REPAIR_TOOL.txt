@@ -1,1 +1,1 @@
-Build FocusTimer_Recovery_v2.exe. Select the user's confirmed source: calendar_study nearest 03:13:40 with goal_total_count exactly 11. Restore the selected JSON without merging any other instance; preserve settings.alarm_times. Upload to v44.0.2.
+Build FocusTimer_Recovery_v3.exe for v44.0.3. Select the exact user-confirmed 03:13:40 / 累計11 source, preserve the complete JSON including Independent Alarm settings, and refuse to close/save if more than one Focus Timer main window is open. Upload only after tests pass.
