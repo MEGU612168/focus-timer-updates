@@ -145,7 +145,7 @@ if source.count(old) != 1:
 source = source.replace(old, new, 1)
 
 old_batch = '    normalized.sort(key=lambda item: (item[0], item[1]))\n    ack_ids = []\n\n    for event_dt, _, event_id, action, rebased, original_at_ms in normalized:'
-new_batch = '    normalized.sort(key=lambda item: (item[0], item[1]))\n    ack_ids = []\n\n    if _mobile_recovery_active and any(item[2] not in processed_set for item in normalized):\n        try:\n            _ensure_mobile_recovery_checkpoint()\n        except Exception as exc:\n            raise RuntimeError("スマホ同期前のバックアップを作成できないため、操作は適用していません: " + str(exc)) from exc\n\n    for event_dt, _, event_id, action, rebased, original_at_ms in normalized:'
+new_batch = '    normalized.sort(key=lambda item: (item[0], item[1]))\n    ack_ids = []\n\n    if _mobile_recovery_active and (finalize or any(item[2] not in processed_set for item in normalized)):\n        try:\n            _ensure_mobile_recovery_checkpoint()\n        except Exception as exc:\n            raise RuntimeError("スマホ同期前のバックアップを作成できないため、操作は適用していません: " + str(exc)) from exc\n\n    for event_dt, _, event_id, action, rebased, original_at_ms in normalized:'
 if source.count(old_batch) != 1:
     raise SystemExit("Could not uniquely locate mobile batch checkpoint insertion point.")
 source = source.replace(old_batch, new_batch, 1)
@@ -612,6 +612,16 @@ old = '''            _mobile_recovery_active = True
         check_sleep_reset()'''
 new = '''            _mobile_recovery_active = True
             _mobile_recovery_started_perf = current_perf
+            # Snapshot and persist the state immediately at the wake boundary.
+            # If the PC app is restarted before the phone reconnects, tick()
+            # will restore this recovery hold from the persisted marker.
+            try:
+                _ensure_mobile_recovery_checkpoint()
+                save()
+            except Exception:
+                # Keep the hold; the HTTP batch path retries the checkpoint
+                # and refuses to apply queued events until it succeeds.
+                pass
 
     if _mobile_recovery_active:
         # Do not silently expire this state. The phone may itself have been
