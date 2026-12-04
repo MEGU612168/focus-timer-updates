@@ -793,27 +793,5 @@ if source.count(old) != 1:
     raise SystemExit('Could not make recovery checkpoint removal part of the final save.')
 source = source.replace(old, new, 1)
 
-# A failed manual skip must restore the mirrored global mode as well as data.
-old = '''    before = copy.deepcopy(data)
-    backup_tmp = backup_path + ".tmp"'''
-new = '''    before = copy.deepcopy(data)
-    before_mode = mode
-    backup_tmp = backup_path + ".tmp"'''
-if source.count(old) != 1:
-    raise SystemExit('Could not snapshot mode for recovery skip rollback.')
-source = source.replace(old, new, 1)
-old = '''        data.clear()
-        data.update(before)
-        try:
-            shutil.copy2(backup_path, FILE)'''
-new = '''        data.clear()
-        data.update(before)
-        mode = before_mode
-        try:
-            shutil.copy2(backup_path, FILE)'''
-if source.count(old) != 1:
-    raise SystemExit('Could not restore mode during recovery skip rollback.')
-source = source.replace(old, new, 1)
-
 APP.write_text(source, encoding='utf-8', newline='')
 print('Applied v44.0.10 indefinite mobile sync recovery, queue journal, export and explicit rebase/skip.')
