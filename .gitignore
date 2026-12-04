@@ -1,0 +1,17 @@
+# Personal timer data - never commit these
+simple_timer_data.json
+simple_timer_data.json.bak
+timer_data.json
+timer_data.json.bak
+simple_timer_data_corrupt/
+timer_data_corrupt/
+update_config.json
+updates/
+
+# Local Windows build output
+.build_venv/
+FocusTimerApp/dist/
+FocusTimerApp/build/
+FocusTimerApp/*.spec
+__pycache__/
+*.pyc
