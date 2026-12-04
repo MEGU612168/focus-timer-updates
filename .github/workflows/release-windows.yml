@@ -12,6 +12,10 @@ on:
         required: true
         default: "目標達成累計を起動時の履歴再集計で上書きしない。達成時だけ1回加算。複数起動中は競合防止のため更新を中止。"
 
+concurrency:
+  group: focus-timer-windows-release
+  cancel-in-progress: false
+
 permissions:
   contents: write
 
@@ -168,6 +172,7 @@ jobs:
 
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git pull --rebase origin main
           git add stable.json
           git commit -m "Publish Focus Timer $tag update manifest"
           git push origin HEAD:main
