@@ -8,3 +8,5 @@ Build Focus Timer ULTIMATE PRO v44.0.8 as the permanent side-by-side root fix.
 - Keep v44.0.3 persistent goal counter and v44.0.5 Independent Alarm F5/F6 behavior.
 - Build and run Windows integration tests for Python app, native updater helper, launcher, side-by-side version switch, unicode paths, existing timer-data preservation, standard Inno setup installation, and legacy bridge one-click installation/launch.
 - Publish only after every test succeeds. stable.json legacy download_url/sha256 must point to the native FocusTimerBridge.exe and its exact SHA-256, never the app EXE.
+
+Retry v44.0.8 Windows build after importing CharSet namespace in native updater helper.
