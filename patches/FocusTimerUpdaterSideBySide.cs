@@ -226,13 +226,59 @@ internal static class FocusTimerUpdater
         }
     }
 
+
+    // Compatibility bridge for v44.0.7 and earlier Pigeon-style clients.
+    // New v44.0.8 clients never call this path; they use --install-update below.
+    private static int ApplyLegacyInPlace(string[] args)
+    {
+        string staged = Path.GetFullPath(args[1]);
+        string target = Path.GetFullPath(args[2]);
+        int parentPid = Int32.Parse(args[3]);
+        string sha = args[4].ToLowerInvariant();
+        string version = args[5];
+        string backupDir = Path.GetFullPath(args[6]);
+        DataRoot = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FocusTimerUltimatePro");
+        LogPath = Path.Combine(DataRoot, "updater", "update-helper.log");
+        StatusPath = Path.Combine(DataRoot, "update_status.json");
+
+        if (!WaitForCurrentProcessTree(target, parentPid, 180))
+            throw new TimeoutException("旧版Focus Timerプロセスが終了していません。更新ファイルは変更していません。");
+        if (!File.Exists(staged) || Sha256(staged) != sha)
+            throw new InvalidDataException("更新EXEのSHA-256が一致しません。");
+        Directory.CreateDirectory(backupDir);
+        string backup = Path.Combine(backupDir, "FocusTimer_" + DateTime.Now.ToString("yyyyMMdd_HHmmss") + ".exe.previous");
+        File.Copy(target, backup, true);
+        string temp = Path.Combine(Path.GetDirectoryName(target), ".FocusTimer.legacy." + Process.GetCurrentProcess().Id + ".tmp");
+        File.Copy(staged, temp, true);
+        if (!MoveFileEx(temp, target, MoveFileReplaceExisting | MoveFileWriteThrough))
+        {
+            int error = System.Runtime.InteropServices.Marshal.GetLastWin32Error();
+            try { File.Delete(temp); } catch { }
+            throw new IOException("旧版互換更新でEXEを置換できません。Win32 error=" + error);
+        }
+        if (Sha256(target) != sha)
+        {
+            File.Copy(backup, temp, true);
+            MoveFileEx(temp, target, MoveFileReplaceExisting | MoveFileWriteThrough);
+            throw new InvalidDataException("置換後のEXE SHA-256が一致しません。旧EXEを復元しました。");
+        }
+        ProcessStartInfo start = new ProcessStartInfo(target);
+        start.WorkingDirectory = Path.GetDirectoryName(target);
+        start.UseShellExecute = true;
+        Process launched = Process.Start(start);
+        if (launched == null) throw new InvalidOperationException("更新後のFocus Timerを起動できません。");
+        Status(version, "success", "旧版互換アップデートに成功しました。次回更新からは別フォルダ方式を使用します。");
+        return 0;
+    }
+
     private static int Main(string[] args)
     {
         try
         {
             if (args.Length==2 && args[0]=="--self-test") return SelfTest(args[1]);
-            if (args.Length!=7 || args[0]!="--install-update") throw new ArgumentException("不正な更新引数です。");
-            return InstallUpdate(args);
+            if (args.Length==7 && args[0]=="--apply-update") return ApplyLegacyInPlace(args);
+            if (args.Length==7 && args[0]=="--install-update") return InstallUpdate(args);
+            throw new ArgumentException("不正な更新引数です。");
         }
         catch(Exception ex)
         {
