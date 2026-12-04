@@ -101,7 +101,7 @@ jobs:
       - name: Upload recovery installer to v44.0.6 release
         shell: pwsh
         env:
-          GH_TOKEN: \${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           gh release view v44.0.6
           if ($LASTEXITCODE -ne 0) { throw "Release v44.0.6 does not exist." }
