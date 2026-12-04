@@ -1,7 +1,19 @@
 {
   "app_id": "FocusTimerUltimatePro",
-  "version": "44.0.6",
-  "download_url": "https://github.com/MEGU612168/focus-timer-updates/releases/download/v44.0.6/FocusTimer.exe",
-  "sha256": "be866050a21b4e2a32e25415cfcb3683df567f6b35c5d1b313f7f8efe39fc3e6",
-  "release_notes": "更新処理を再構築。EXEのSHA-256確認、Windows標準の置換API、失敗時の旧EXE復元、更新後の起動確認を追加。REST時はIndependent Alarmのみ自動表示。F5で隠す、F6で自動表示ON/OFF。"
+  "version": "44.0.7",
+  "download_url": "https://github.com/MEGU612168/focus-timer-updates/releases/download/v44.0.7/FocusTimer.exe",
+  "sha256": "8e36f44e9ef280cab53ac42a9f0ca08f8303d73c2f83a4954e885bc9790e0477",
+  "release_notes": "",
+  "schema_version": 1,
+  "product": "focus-timer",
+  "channel": "stable",
+  "published_at": "2026-12-04T07:44:27+00:00",
+  "package_mode": "full",
+  "payload_encoding": "base64",
+  "payload_url": "https://raw.githubusercontent.com/MEGU612168/focus-timer-updates/main/releases/44.0.7/payload-updater.zip.b64?sha256=c45e3641bd7f401723c74389f1be1e1a0fa64eeb7c7cf9cce3133206544feffd",
+  "payload_sha256": "c45e3641bd7f401723c74389f1be1e1a0fa64eeb7c7cf9cce3133206544feffd",
+  "payload_size": 12031410,
+  "exe_sha256": "8e36f44e9ef280cab53ac42a9f0ca08f8303d73c2f83a4954e885bc9790e0477",
+  "updater_helper_url": "https://github.com/MEGU612168/focus-timer-updates/releases/download/v44.0.7/FocusTimerUpdater.exe",
+  "updater_helper_sha256": "9517e57c0cf381fc5fcb746dfe854756a35e85d65364b2b6d13a5caefff9843e"
 }
