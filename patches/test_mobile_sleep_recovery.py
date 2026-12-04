@@ -58,7 +58,11 @@ class MobileSleepRecoveryTests(unittest.TestCase):
         self.assertIn('_mobile_recovery_active = True', tick)
         self.assertIn('previous_checkpoint = data.get("mobile_recovery_checkpoint", "")', finalize)
         self.assertIn('data["mobile_recovery_checkpoint"] = ""', finalize)
-        self.assertLess(finalize.index('data["mobile_recovery_checkpoint"] = ""'), finalize.index("if not save():"))
+        finalize_start = finalize.index("if finalize:")
+        self.assertLess(
+            finalize.index('data["mobile_recovery_checkpoint"] = ""', finalize_start),
+            finalize.index("if not save():", finalize_start),
+        )
         self.assertIn('data["mobile_recovery_checkpoint"] = previous_checkpoint', finalize)
 
     def test_sync_checkpoint_is_atomic_and_precedes_event_mutation(self):
