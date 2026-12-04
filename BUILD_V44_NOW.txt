@@ -3,3 +3,5 @@ Build Focus Timer ULTIMATE PRO v44.0.7 using the Pigeon Poker stable updater arc
 Retry v44.0.7 after waiting for the GUI-subsystem helper self-test process.
 
 Retry v44.0.7 after fixing the helper self-test path quoting.
+
+Retry v44.0.7 with corrected GitHub Actions expression escaping for manifest and release publication.
