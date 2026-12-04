@@ -3,3 +3,5 @@ Build FocusTimer_Recovery_Setup_v4.exe using PyInstaller onedir (never onefile o
 Retry recovery v4 build with bounded candidate search (do not crawl Python toolchain parent folders).
 
 Run bounded-search recovery v4 build in parallel with prior scan attempt.
+
+Make Inno post-install launch interactive-only (skipifsilent).
