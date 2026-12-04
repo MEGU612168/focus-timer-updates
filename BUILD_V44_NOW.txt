@@ -14,3 +14,5 @@ Retry v44.0.8 Windows build after importing CharSet namespace in native updater 
 Re-run v44.0.8 after cleaning up the isolated Inno test install before testing the legacy bridge's clean first-time setup.
 
 Retry after changing Bridge integration to wait only for Bridge PID (the launched FocusTimer GUI must remain running and must not be included in a process-tree wait).
+
+Run corrected v44.0.8 integration with independent Actions concurrency group.
