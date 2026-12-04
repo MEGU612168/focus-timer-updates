@@ -21,11 +21,19 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Apply recovery-first repair tool
+        shell: pwsh
+        run: |
+          Copy-Item -LiteralPath 'patches/repair_focus_timer_recovery_v2.py' -Destination 'repair_focus_timer.py' -Force
+          python -m py_compile repair_focus_timer.py patches/test_repair_recovery.py
+
       - name: Verify repair tool
         shell: pwsh
         run: |
-          python -m py_compile repair_focus_timer.py test_repair_focus_timer.py
+          python -m py_compile repair_focus_timer.py test_repair_focus_timer.py patches/test_repair_recovery.py
           python test_repair_focus_timer.py
+          Copy-Item -LiteralPath 'patches/test_repair_recovery.py' -Destination 'test_repair_recovery.py' -Force
+          python test_repair_recovery.py
           python -c "import repair_focus_timer; print('Manifest validation OK')"
 
       - name: Build repair EXE
