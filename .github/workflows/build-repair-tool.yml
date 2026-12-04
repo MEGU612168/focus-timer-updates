@@ -50,5 +50,6 @@ jobs:
         run: |
           gh release view v44.0.1
           if ($LASTEXITCODE -ne 0) { throw "Target release v44.0.1 does not exist." }
-          gh release upload v44.0.1 dist\FocusTimer_Repair.exe --clobber
-          if ($LASTEXITCODE -ne 0) { throw "Repair tool upload failed." }
+          Copy-Item -LiteralPath 'dist\FocusTimer_Repair.exe' -Destination 'dist\FocusTimer_Recovery.exe' -Force
+          gh release upload v44.0.1 dist\FocusTimer_Recovery.exe --clobber
+          if ($LASTEXITCODE -ne 0) { throw "Recovery tool upload failed." }
