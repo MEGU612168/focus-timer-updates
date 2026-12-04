@@ -1,0 +1,91 @@
+name: Build and publish Focus Timer (Windows)
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_notes:
+        description: "Release notes shown by the in-app updater"
+        required: true
+        default: "REST時のストップウォッチ自動表示ON/OFF（F6）、F5でストップウォッチを非表示。"
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Extract Windows app builder
+        shell: pwsh
+        run: |
+          Expand-Archive -LiteralPath "FocusTimerApp_Builder_v44.zip" -DestinationPath "."
+          if (!(Test-Path "FocusTimerApp\FocusTimer.py")) { throw "FocusTimer.py is missing from the builder archive." }
+
+      - name: Run verification tests
+        shell: pwsh
+        working-directory: FocusTimerApp
+        run: |
+          python -m pip install --upgrade pip pyinstaller
+          python -m py_compile FocusTimer.py focus_timer_updater.py test_rest_seconds.py test_rest_stopwatch_hotkeys.py test_mobile_replay.py test_app_data_migration.py test_app_update.py
+          python test_rest_seconds.py
+          python test_rest_stopwatch_hotkeys.py
+          python test_mobile_replay.py
+          python test_app_data_migration.py
+          python test_app_update.py
+          if (Get-Command node -ErrorAction SilentlyContinue) {
+            node test_mobile_js_queue.js
+            node test_mobile_sync_safety.js
+          }
+
+      - name: Build standalone EXE
+        shell: pwsh
+        working-directory: FocusTimerApp
+        run: |
+          python -m PyInstaller --noconfirm --clean --onefile --windowed --name "FocusTimer" --hidden-import winsound --hidden-import focus_timer_updater "FocusTimer.py"
+          if (!(Test-Path "dist\FocusTimer.exe")) { throw "EXE build failed." }
+
+      - name: Publish release and update stable.json
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_NOTES: ${{ inputs.release_notes }}
+        run: |
+          $source = Get-Content "FocusTimerApp\FocusTimer.py" -Raw
+          $match = [regex]::Match($source, 'APP_VERSION\s*=\s*"([^"]+)"')
+          if (!$match.Success) { throw "APP_VERSION not found." }
+          $version = $match.Groups[1].Value
+          $tag = "v$version"
+          $asset = "FocusTimerApp\dist\FocusTimer.exe"
+          $sha256 = (Get-FileHash -LiteralPath $asset -Algorithm SHA256).Hash.ToLowerInvariant()
+          $downloadUrl = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$tag/FocusTimer.exe"
+          $notes = $env:RELEASE_NOTES
+          $manifest = [ordered]@{
+            app_id = "FocusTimerUltimatePro"
+            version = $version
+            download_url = $downloadUrl
+            sha256 = $sha256
+            release_notes = $notes
+          }
+          $manifest | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath "stable.json" -Encoding utf8
+
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag $asset --clobber
+          } else {
+            gh release create $tag $asset --title "Focus Timer $tag" --notes $notes --target main
+          }
+          if ($LASTEXITCODE -ne 0) { throw "GitHub Release upload failed." }
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add stable.json
+          git commit -m "Publish Focus Timer $tag update manifest"
+          git push origin HEAD:main
