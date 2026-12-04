@@ -185,30 +185,111 @@ def request_graceful_close(process_ids: set[int]) -> int:
     return sent
 
 
+def focus_timer_root_windows() -> list[dict]:
+    user32 = ctypes.WinDLL("user32", use_last_error=True)
+    enum_windows = user32.EnumWindows
+    get_window_pid = user32.GetWindowThreadProcessId
+    get_text_length = user32.GetWindowTextLengthW
+    get_text = user32.GetWindowTextW
+
+    callback_type = ctypes.WINFUNCTYPE(
+        ctypes.c_bool, ctypes.wintypes.HWND, ctypes.wintypes.LPARAM
+    )
+    enum_windows.argtypes = [callback_type, ctypes.wintypes.LPARAM]
+    enum_windows.restype = ctypes.wintypes.BOOL
+    get_window_pid.argtypes = [
+        ctypes.wintypes.HWND, ctypes.POINTER(ctypes.wintypes.DWORD)
+    ]
+    get_window_pid.restype = ctypes.wintypes.DWORD
+    get_text_length.argtypes = [ctypes.wintypes.HWND]
+    get_text_length.restype = ctypes.c_int
+    get_text.argtypes = [
+        ctypes.wintypes.HWND, ctypes.wintypes.LPWSTR, ctypes.c_int
+    ]
+    get_text.restype = ctypes.c_int
+
+    windows = []
+
+    def callback(hwnd, _):
+        length = get_text_length(hwnd)
+        if length <= 0:
+            return True
+        buffer = ctypes.create_unicode_buffer(length + 1)
+        get_text(hwnd, buffer, length + 1)
+        if buffer.value.strip() == APP_WINDOW_TITLE:
+            pid = ctypes.wintypes.DWORD()
+            get_window_pid(hwnd, ctypes.byref(pid))
+            windows.append({
+                "hwnd": int(hwnd),
+                "process_id": int(pid.value),
+                "title": buffer.value,
+            })
+        return True
+
+    enum_windows(callback_type(callback), 0)
+    return windows
+
+
 def close_running_focus_timer(timeout_seconds: float = 25.0) -> None:
     processes = running_focus_timer_processes()
-    if not processes:
+    windows = focus_timer_root_windows()
+
+    if not processes and not windows:
         return
-    pids = {int(p["process_id"]) for p in processes if p.get("process_id")}
-    sent = request_graceful_close(pids)
+
+    # Never save/close competing in-memory snapshots together. The user confirmed
+    # the correct instance is 03:13:40 with goal count 11; leave it open and ask
+    # for the 05:51:35 / 17-count instance to be closed first.
+    if len(windows) > 1:
+        raise RepairError(
+            "Focus Timerが複数起動しているため、データを守るため処理を中止しました。"
+            "\n正しい「03:13:40・累計11回」の画面は残し、"
+            "「05:51:35・累計17回」の画面だけを通常の×で閉じてください。"
+            "\nその後、この復元ツールをもう一度実行してください。"
+            "\nこの中止時点では保存データを変更していません。"
+        )
+
+    if len(windows) != 1:
+        raise RepairError(
+            "Focus Timerの実ウィンドウを一つだけ確認できませんでした。"
+            "\n安全のため更新を中止しました。Focus Timerの画面を確認してから再実行してください。"
+        )
+
+    main_pid = int(windows[0]["process_id"])
+    matching = [
+        item for item in processes
+        if int(item.get("process_id", 0)) == main_pid
+    ]
+    if not matching:
+        raise RepairError(
+            "画面と実行プロセスの対応を確認できませんでした。"
+            "\n安全のため保存データには触れていません。"
+        )
+
+    target_path = os.path.normcase(os.path.abspath(str(matching[0]["path"])))
+    sent = request_graceful_close({main_pid})
     if sent == 0:
         raise RepairError(
-            "起動中のFocus Timerを安全に閉じられませんでした。\n"
-            "Focus Timerのウィンドウを通常の×ボタンで閉じてから、修復ツールをもう一度実行してください。"
+            "正しいFocus Timerを通常終了できませんでした。"
+            "\n保存データには触れていません。"
+            "\nFocus Timerの×ボタンで閉じてから、復元ツールをもう一度実行してください。"
         )
+
     deadline = time.monotonic() + timeout_seconds
     while time.monotonic() < deadline:
-        if not running_focus_timer_processes():
+        remaining = [
+            item for item in running_focus_timer_processes()
+            if os.path.normcase(os.path.abspath(str(item.get("path", "")))) == target_path
+        ]
+        if not remaining:
             return
         time.sleep(0.4)
-    remaining = running_focus_timer_processes()
-    if remaining:
-        paths = "\n".join(str(p.get("path", "")) for p in remaining)
-        raise RepairError(
-            "Focus Timerが正常終了するのを確認できませんでした。安全のため強制終了はしていません。\n"
-            "Focus Timerのウィンドウを×で閉じてから、もう一度修復ツールを実行してください。\n\n"
-            + paths
-        )
+
+    raise RepairError(
+        "正しいFocus Timerが正常終了したことを確認できませんでした。"
+        "\n強制終了やデータ上書きはしていません。"
+        "\n×ボタンで閉じてから、復元ツールをもう一度実行してください。"
+    )
 
 
 
