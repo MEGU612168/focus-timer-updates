@@ -227,8 +227,14 @@ replace_once(
 "startup REST display",
 )
 
-if "stopwatch_on_rest" in source:
-    raise SystemExit("Legacy REST stopwatch key still referenced after migration.")
+legacy_stopwatch_refs = [
+    line for line in source.splitlines()
+    if "stopwatch_on_rest" in line
+]
+if len(legacy_stopwatch_refs) != 2:
+    raise SystemExit(
+        "The old REST stopwatch key may only appear in the one-time migration fallback."
+    )
 if "rest_stopwatch_auto_var" in source or "toggle_rest_stopwatch_setting" in source:
     raise SystemExit("Legacy REST stopwatch option/shortcut still referenced.")
 if source.count("def apply_rest_alarm_setting(") != 1:
