@@ -50,7 +50,7 @@ class FileMoveUpdaterIntegrationTests(unittest.TestCase):
             self.assertEqual(target.read_bytes(), new_bytes)
             self.assertEqual(backup.read_bytes(), old_bytes)
             self.assertFalse(staged.exists())
-            self.assertFalse((target_dir / f".FocusTimer.rollback.{os.getpid()}.tmp").exists())
+            self.assertEqual(list(target_dir.glob(".FocusTimer.rollback.*.tmp")), [])
 
 
 if __name__ == "__main__":
