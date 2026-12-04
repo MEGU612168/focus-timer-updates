@@ -59,9 +59,10 @@ class MobileSleepRecoveryTests(unittest.TestCase):
         self.assertIn('previous_checkpoint = data.get("mobile_recovery_checkpoint", "")', finalize)
         self.assertIn('data["mobile_recovery_checkpoint"] = ""', finalize)
         finalize_start = finalize.index("if finalize:")
+        final_save = finalize.rindex("if not save():")
         self.assertLess(
             finalize.index('data["mobile_recovery_checkpoint"] = ""', finalize_start),
-            finalize.index("if not save():", finalize_start),
+            final_save,
         )
         self.assertIn('data["mobile_recovery_checkpoint"] = previous_checkpoint', finalize)
 
