@@ -1,4 +1,4 @@
-name: Build one-time Focus Timer repair tool
+name: Build Focus Timer confirmed-source recovery v2
 
 on:
   push:
@@ -10,7 +10,7 @@ permissions:
   contents: write
 
 jobs:
-  build-repair-tool:
+  build-recovery:
     runs-on: windows-latest
     steps:
       - name: Checkout
@@ -21,35 +21,33 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Apply recovery-first repair tool
+      - name: Install recovery-first source
         shell: pwsh
         run: |
           Copy-Item -LiteralPath 'patches/repair_focus_timer_confirmed_source_v3.py' -Destination 'repair_focus_timer.py' -Force
-          python -m py_compile repair_focus_timer.py patches/test_repair_confirmed_source_v3.py
+          Copy-Item -LiteralPath 'patches/test_repair_confirmed_source_v3.py' -Destination 'test_repair_confirmed_source_v3.py' -Force
 
-      - name: Verify repair tool
+      - name: Verify exact-source recovery logic
         shell: pwsh
         run: |
-          python -m py_compile repair_focus_timer.py test_repair_focus_timer.py patches/test_repair_confirmed_source_v3.py
+          python -m py_compile repair_focus_timer.py test_repair_confirmed_source_v3.py test_repair_focus_timer.py
+          python test_repair_confirmed_source_v3.py
           python test_repair_focus_timer.py
-          Copy-Item -LiteralPath 'patches/test_repair_recovery.py' -Destination 'test_repair_recovery.py' -Force
-          python test_repair_recovery.py
-          python -c "import repair_focus_timer; print('Manifest validation OK')"
+          python -c "import repair_focus_timer; print('Recovery module import OK')"
 
-      - name: Build repair EXE
+      - name: Build standalone recovery tool
         shell: pwsh
         run: |
           python -m pip install --upgrade pip pyinstaller
           python -m PyInstaller --noconfirm --clean --onefile --windowed --name "FocusTimer_Recovery_v2" repair_focus_timer.py
-          if (!(Test-Path 'dist\FocusTimer_Repair.exe')) { throw "Repair EXE build failed." }
+          if (!(Test-Path 'dist\FocusTimer_Recovery_v2.exe')) { throw "FocusTimer_Recovery_v2.exe build failed." }
 
-      - name: Attach repair tool to v44.0.2 release
+      - name: Attach v2 recovery tool to v44.0.2 release
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view v44.0.1
-          if ($LASTEXITCODE -ne 0) { throw "Target release v44.0.1 does not exist." }
-          Copy-Item -LiteralPath 'dist\FocusTimer_Repair.exe' -Destination 'dist\FocusTimer_Recovery.exe' -Force
-          gh release upload v44.0.1 dist\FocusTimer_Recovery.exe --clobber
-          if ($LASTEXITCODE -ne 0) { throw "Recovery v2 tool upload failed." }
+          gh release view v44.0.2
+          if ($LASTEXITCODE -ne 0) { throw "Target release v44.0.2 does not exist." }
+          gh release upload v44.0.2 dist\FocusTimer_Recovery_v2.exe --clobber
+          if ($LASTEXITCODE -ne 0) { throw "Recovery v2 upload failed." }
