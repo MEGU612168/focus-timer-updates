@@ -24,8 +24,28 @@ internal static class FocusTimerBridge
         Process.Start(start);
     }
 
+    private static int SelfTest(string output)
+    {
+        try
+        {
+            using (Stream resource = Assembly.GetExecutingAssembly().GetManifestResourceStream("FocusTimer_Setup.exe"))
+            {
+                if (resource == null) throw new FileNotFoundException("Embedded setup not found.");
+                if (resource.Length < 1024 * 1024) throw new InvalidDataException("Embedded setup is unexpectedly small.");
+                File.WriteAllText(output, "{\\\"ok\\\":true,\\\"embedded_setup_bytes\\\":" + resource.Length + "}", Encoding.UTF8);
+            }
+            return 0;
+        }
+        catch (Exception ex)
+        {
+            try { File.WriteAllText(output, "{\\\"ok\\\":false,\\\"error\\\":\\\"" + ex.Message.Replace("\\", "/").Replace("\\\"", "'") + "\\\"}", Encoding.UTF8); } catch { }
+            return 1;
+        }
+    }
+
     private static int Main(string[] args)
     {
+        if (args.Length == 2 && args[0] == "--self-test") return SelfTest(args[1]);
         try
         {
             string launcher = Path.Combine(LocalRoot, "FocusTimerLauncher.exe");
