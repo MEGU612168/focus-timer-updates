@@ -25,6 +25,15 @@ class MobileSleepRecoveryTests(unittest.TestCase):
         self.assertNotIn("_mobile_recovery_deadline_perf", SOURCE)
         self.assertIn("There is no silent 30-second expiry", SOURCE)
 
+    def test_only_sleep_during_current_process_creates_indefinite_hold(self):
+        self.assertIn("MOBILE_PROCESS_STARTED_AT = datetime.now()", SOURCE)
+        batch = ast.get_source_segment(SOURCE, find_function("process_mobile_action_batch"))
+        tick = ast.get_source_segment(SOURCE, find_function("tick"))
+        self.assertIn("last_tick_for_gap >= MOBILE_PROCESS_STARTED_AT", batch)
+        self.assertIn("last_dt >= MOBILE_PROCESS_STARTED_AT", tick)
+        self.assertIn("global mode", ast.get_source_segment(SOURCE, find_function("skip_mobile_recovery_and_resume")))
+        self.assertIn("mode = before_mode", ast.get_source_segment(SOURCE, find_function("skip_mobile_recovery_and_resume")))
+
     def test_tick_keeps_recovery_hold_until_explicit_release(self):
         node = find_function("tick")
         code = ast.get_source_segment(SOURCE, node)
