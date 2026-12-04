@@ -1,1 +1,1 @@
-Build FocusTimer_Repair.exe and attach it to release v44.0.1.\n
+Rebuild FocusTimer_Repair.exe with legacy JSON discovery and history/settings recovery. Do not install if no valid saved data is found.
