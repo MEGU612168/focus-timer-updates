@@ -14,39 +14,48 @@ if source.count('APP_VERSION = "44.0.7"') != 1:
     raise SystemExit("Expected v44.0.7 source exactly once.")
 source = source.replace('APP_VERSION = "44.0.7"', 'APP_VERSION = "44.0.8"', 1)
 
-version_anchor = 'APP_VERSION = "44.0.8"'
-version_test = '''APP_VERSION = "44.0.8"
+old = 'APP_VERSION = "44.0.8"'
+new = '''APP_VERSION = "44.0.8"
 
+# CI and installer verification: do not initialize Tk or touch personal timer data.
 if "--version-check" in sys.argv:
-    print(APP_VERSION)
+    try:
+        output = sys.argv[sys.argv.index("--version-check") + 1]
+        with open(output, "w", encoding="utf-8") as stream:
+            json.dump({"ok": True, "version": APP_VERSION}, stream)
+    except Exception:
+        raise SystemExit(2)
     raise SystemExit(0)
-'''
-source = source.replace(version_anchor, version_test, 1)
 
-# Single-instance guard for every build from this stable installation.
-mutex_anchor = 'APP_VERSION = "44.0.8"'
-mutex_code = '''APP_VERSION = "44.0.8"
-
+# All new versions share one Windows mutex so two version folders cannot write
+# to the same timer_data.json at the same time.
 FOCUS_TIMER_MUTEX_HANDLE = None
-if sys.platform == "win32" and "--version-check" not in sys.argv:
+if sys.platform == "win32":
     try:
         import ctypes
         kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
         kernel32.CreateMutexW.restype = ctypes.c_void_p
-        mutex = kernel32.CreateMutexW(None, False, "Local\\\\FocusTimerUltimatePro.SingleInstance")
-        if mutex:
-            FOCUS_TIMER_MUTEX_HANDLE = mutex
+        mutex_handle = kernel32.CreateMutexW(None, False, "Local\\\\FocusTimerUltimatePro.SingleInstance")
+        if mutex_handle:
+            FOCUS_TIMER_MUTEX_HANDLE = mutex_handle
             if ctypes.get_last_error() == 183:
                 user32 = ctypes.WinDLL("user32", use_last_error=True)
-                user32.MessageBoxW(None, "Focus Timerは既に起動しています。", "Focus Timer", 0x40)
+                user32.MessageBoxW(
+                    None,
+                    "Focus Timerは既に起動しています。",
+                    "Focus Timer",
+                    0x40,
+                )
                 raise SystemExit(0)
     except SystemExit:
         raise
     except Exception:
+        # A mutex API failure must not prevent a timer from starting.
         pass
 '''
-# Replace the earlier injected version test section entirely with mutex-aware block.
-source = source.replace(version_test, mutex_code, 1)
+if source.count(old) != 1:
+    raise SystemExit("Could not insert the v44.0.8 startup/version block.")
+source = source.replace(old, new, 1)
 
 app_path.write_text(source, encoding="utf-8", newline="")
-print("Applied v44.0.8 side-by-side versioned install architecture.")
+print("Applied v44.0.8 side-by-side updater and immutable versioned installation.")
