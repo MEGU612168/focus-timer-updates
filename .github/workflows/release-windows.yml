@@ -27,6 +27,11 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
       - name: Extract Windows app builder
         shell: pwsh
         run: |
@@ -71,6 +76,7 @@ jobs:
           $sha256 = (Get-FileHash -LiteralPath $asset -Algorithm SHA256).Hash.ToLowerInvariant()
           $downloadUrl = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$tag/FocusTimer.exe"
           $notes = $env:RELEASE_NOTES
+          if ([string]::IsNullOrWhiteSpace($notes)) { $notes = "Focus Timer update $version" }
           $manifest = [ordered]@{
             app_id = "FocusTimerUltimatePro"
             version = $version
