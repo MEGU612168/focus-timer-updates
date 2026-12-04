@@ -1,0 +1,46 @@
+name: Build one-time Focus Timer repair tool
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'BUILD_REPAIR_TOOL.txt'
+
+permissions:
+  contents: write
+
+jobs:
+  build-repair-tool:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Verify repair tool
+        shell: pwsh
+        run: |
+          python -m py_compile repair_focus_timer.py test_repair_focus_timer.py
+          python test_repair_focus_timer.py
+          python -c "import repair_focus_timer; print('Manifest validation OK')"
+
+      - name: Build repair EXE
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade pip pyinstaller
+          python -m PyInstaller --noconfirm --clean --onefile --windowed --name "FocusTimer_Repair" repair_focus_timer.py
+          if (!(Test-Path 'dist\FocusTimer_Repair.exe')) { throw "Repair EXE build failed." }
+
+      - name: Attach repair tool to v44.0.1 release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view v44.0.1
+          if ($LASTEXITCODE -ne 0) { throw "Target release v44.0.1 does not exist." }
+          gh release upload v44.0.1 dist\FocusTimer_Repair.exe --clobber
+          if ($LASTEXITCODE -ne 0) { throw "Repair tool upload failed." }
