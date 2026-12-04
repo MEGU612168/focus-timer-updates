@@ -1,20 +1,6 @@
-Build Focus Timer ULTIMATE PRO v44.0.8 as the permanent side-by-side root fix.
-- Standard user-level Inno Setup installs to %LOCALAPPDATA%\Programs\FocusTimerUltimatePro.
-- Keep each app EXE immutable at versions\<version>\FocusTimer.exe and launch through FocusTimerLauncher.exe/current.json.
-- Normal update button: fetch stable.json, verify ZIP/EXE/helper/launcher SHA-256, start native C# helper, wait until every FocusTimer.exe process exits, install into a NEW version folder, atomically switch current.json, refresh shortcuts, and launch new version. Never overwrite a running EXE.
-- During first migration from a portable app, preserve the exact old EXE in versions\0.0.0 as rollback before switching.
-- Legacy v43 in-app updater receives FocusTimerBridge.exe with the standard setup embedded. Bridge validates any existing stable install; otherwise runs standard setup silently and launches the stable launcher.
-- Preserve %LOCALAPPDATA%\FocusTimerUltimatePro timer records, history, backups and settings; do not include user-data files in the package.
-- Keep v44.0.3 persistent goal counter and v44.0.5 Independent Alarm F5/F6 behavior.
-- Build and run Windows integration tests for Python app, native updater helper, launcher, side-by-side version switch, unicode paths, existing timer-data preservation, standard Inno setup installation, and legacy bridge one-click installation/launch.
-- Publish only after every test succeeds. stable.json legacy download_url/sha256 must point to the native FocusTimerBridge.exe and its exact SHA-256, never the app EXE.
-
-Retry v44.0.8 Windows build after importing CharSet namespace in native updater helper.
-
-Re-run v44.0.8 after cleaning up the isolated Inno test install before testing the legacy bridge's clean first-time setup.
-
-Retry after changing Bridge integration to wait only for Bridge PID (the launched FocusTimer GUI must remain running and must not be included in a process-tree wait).
-
-Run corrected v44.0.8 integration with independent Actions concurrency group.
-
-Retry the complete v44.0.8 build after making the publisher console output Unicode-safe on Windows.
+Build Focus Timer ULTIMATE PRO v44.0.9 from the existing v44.0.8 side-by-side stable version.
+- Move the Activity Graph button out of the History window and put it on the top drag bar at the far right, opposite the TOP button on the left.
+- Keep the History list window, all history data, graph implementation, and graph behavior unchanged.
+- Keep Independent Alarm F5/F6 behavior and the side-by-side updater/launcher.
+- Windows tests must prove there is exactly one visible graph button, its command is show_activity_graph, it is packed on the right of drag_bar, and the History window no longer has a graph button.
+- Build versioned installer and stable payload as v44.0.9; preserve existing data folder untouched.
