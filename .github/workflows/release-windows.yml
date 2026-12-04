@@ -353,7 +353,12 @@ jobs:
         shell: pwsh
         run: |
           $bridge = (Resolve-Path 'FocusTimerApp\dist\FocusTimerBridge.exe').Path
-          $bridgeProc = Start-Process -FilePath $bridge -Wait -PassThru
+          # Do not use Start-Process -Wait here: PowerShell can wait for the
+          # bridge's detached FocusTimer GUI descendants, which are meant to
+          # stay open. Wait only for the bridge PID with .NET Process.WaitForExit.
+          $bridgeProc = Start-Process -FilePath $bridge -PassThru
+          if (!$bridgeProc.WaitForExit(90000)) { throw "Legacy bridge did not finish setup within 90 seconds." }
+          $bridgeProc.Refresh()
           if ($bridgeProc.ExitCode -ne 0) { throw "Legacy one-click bridge failed. Exit=$($bridgeProc.ExitCode)" }
 
           $installRoot = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Programs\FocusTimerUltimatePro'
