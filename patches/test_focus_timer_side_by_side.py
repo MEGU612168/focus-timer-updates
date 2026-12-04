@@ -78,6 +78,8 @@ class SideBySideUpdateTests(unittest.TestCase):
             "payload_sha256": "a" * 64, "payload_size": 1234, "payload_encoding": "base64",
             "updater_helper_url": updater.HELPER_PREFIX + "v44.0.8/FocusTimerUpdater.exe",
             "updater_helper_sha256": "b" * 64, "exe_sha256": "c" * 64,
+            "launcher_download_url": updater.HELPER_PREFIX + "v44.0.8/FocusTimerLauncher.exe",
+            "launcher_sha256": "d" * 64,
         }
         self.assertEqual(updater._validate_manifest(json.dumps(doc).encode())["version"], "44.0.8")
         doc["payload_url"] = "https://evil.example/payload.zip"
