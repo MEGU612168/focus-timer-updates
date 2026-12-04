@@ -1,7 +1,7 @@
 {
   "app_id": "FocusTimerUltimatePro",
-  "version": "44.0.5",
-  "download_url": "https://github.com/MEGU612168/focus-timer-updates/releases/download/v44.0.5/FocusTimer.exe",
-  "sha256": "0041e38f2fa8453f747159e01e09b5fffff5439899742520c4e8c3dd0badd132",
-  "release_notes": "REST時の自動表示をストップウォッチからIndependent Alarmへ変更。F5でIndependent Alarmを隠す（カウントダウン継続）、F6でREST時の自動表示をON/OFF。ストップウォッチはREST時に自動表示しない。設定は保存。"
+  "version": "44.0.6",
+  "download_url": "https://github.com/MEGU612168/focus-timer-updates/releases/download/v44.0.6/FocusTimer.exe",
+  "sha256": "be866050a21b4e2a32e25415cfcb3683df567f6b35c5d1b313f7f8efe39fc3e6",
+  "release_notes": "更新処理を再構築。EXEのSHA-256確認、Windows標準の置換API、失敗時の旧EXE復元、更新後の起動確認を追加。REST時はIndependent Alarmのみ自動表示。F5で隠す、F6で自動表示ON/OFF。"
 }
