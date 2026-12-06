@@ -40,6 +40,21 @@ jobs:
           Expand-Archive -LiteralPath 'builder.zip' -DestinationPath '.'
           if (!(Test-Path 'FocusTimerApp/focus_timer_updater.py')) { throw 'Updater source missing' }
 
+      - name: Apply released patches through v44.0.10
+        shell: pwsh
+        run: |
+          python patches/apply_v44_0_2_patch.py
+          python patches/apply_v44_0_3_patch.py
+          python patches/apply_v44_0_4_patch.py
+          python patches/apply_v44_0_5_patch.py
+          python patches/apply_v44_0_6_patch.py
+          python patches/apply_v44_0_7_pigeon_updater.py
+          python patches/apply_v44_0_8_side_by_side.py
+          python patches/apply_v44_0_9_graph_button.py
+          python patches/apply_v44_0_10_mobile_recovery.py
+          $source = Get-Content 'FocusTimerApp\\FocusTimer.py' -Raw
+          if ($source -notmatch 'APP_VERSION\\s*=\\s*"44\\.0\\.10"') { throw "Expected exact released v44.0.10 source." }
+
       - name: Upload exact v44 source for patching
         uses: actions/upload-artifact@v4
         with:
