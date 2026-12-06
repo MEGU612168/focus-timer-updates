@@ -5,3 +5,5 @@ Build Focus Timer ULTIMATE PRO v44.0.12 from released v44.0.10 source and v44.0.
 - Add tests that verify saved normal coordinates, invalid data rejection, capture-before-toggle ordering, and delayed apply-after-normal-layout ordering.
 - Run every existing regression suite plus test_focus_timer_top_exit_position.py.
 - Build v44.0.12 app, side-by-side updater, launcher, embedded legacy bridge and standard installer; publish stable.json only if all Windows build and integration tests pass.
+
+Re-run after correcting v44.0.12 test wiring; verify TOP exit position restoration before publication.
