@@ -1,1 +1,2 @@
 Reconstruct verified v44 builder and upload its updater source for an in-place update fix.
+Inspect current source for independent normal and TOP window geometry persistence.
