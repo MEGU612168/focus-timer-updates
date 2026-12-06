@@ -1,19 +1,11 @@
-Build Focus Timer ULTIMATE PRO v44.0.10 from the existing v44.0.9 side-by-side stable version.
-- Fix PC sleep/wake + smartphone remote sync: never silently release the recovery hold after a 30-second grace period. When last_tick_at is behind by 5 seconds or more, keep PC elapsed-time settlement paused until mobile queue is acknowledged and the final empty finalize request succeeds, or the user explicitly chooses "同期をスキップして再開".
-- Keep Tkinter GUI task processing, server polling, periodic persistence, and mobile HTTP server alive during the hold. Keep existing event sort, unique IDs, ACK-after-save, duplicate suppression, and unsaved-ID retry behavior.
-- Before replaying the first unprocessed event in a recovery transaction, atomically create a full pre-sync snapshot under %LOCALAPPDATA%\FocusTimerUltimatePro\mobile_sync_recovery. If it cannot be written, do not apply mobile events. Record checkpoint filename in app data.
-- The explicit PC-side skip action must atomically snapshot current in-memory state before settling elapsed PC time. If catch-up/save fails, restore both in-memory state and the on-disk JSON from the snapshot and keep recovery mode active.
-- Mobile queue: revisioned dual localStorage records (backup first, primary second), choose the highest valid revision on reload, preserve legacy v1 queues, never overwrite an unreadable/corrupt queue, export raw primary and backup storage bytes, and only remove event IDs after the server's ACK.
-- On pageshow/focus/visibilitychange/online, reconnect and retry synchronization. If old timestamps can no longer be replayed exactly, retain the queue and offer explicit user-confirmed ordered rebase from current time, preserving original timestamps in the server audit.
-- Keep existing 11+ mobile recovery tests, existing mobile replay and ACK safety tests, all timer/goal counter/Independent Alarm F5/F6/graph tests, and side-by-side updater integration tests. Add Python test_mobile_sleep_recovery.py and Node test_mobile_sleep_recovery.js.
-- Build v44.0.10 standard installer, stable payload, launcher, helper and legacy bridge. Preserve %LOCALAPPDATA%\FocusTimerUltimatePro timer data and all previous user records. Run every Windows test before publishing.
-
-Run the final v44.0.10 Windows build with current-process sleep detection and crash-persistent recovery checkpoint verification.
-
-Retry v44.0.10 after fixing the mobile recovery patcher syntax; include current-process sleep detection and crash-persistent checkpoint restoration.
-
-Final v44.0.10 validation after checkpoint marker save, retry-on-save-failure, current-process sleep detection, and crash/relaunch recovery test updates. Build and publish only if all Windows steps pass.
-
-Retry final v44.0.10 Windows build after removing the duplicate rollback patch step; verify every mobile sleep/wake recovery test before release.
-
-Final v44.0.10 retry: updated replay harness globals, adjusted obsolete updater assertions, and consolidated mobile queue recovery coverage in the revisioned dual-journal test.
+Build Focus Timer ULTIMATE PRO v44.0.11 from the exact released v44.0.10 source chain.
+- Keep all v44.0.10 sleep/wake mobile recovery, queue journaling, updater, graph relocation, Independent Alarm F5/F6, history, goal counter and user data behavior unchanged.
+- Fix normal and TOP window position persistence as independent records.
+- On first TOP activation, initialize TOP coordinates from current normal window coordinates unless a custom old TOP position already exists.
+- On later TOP activations, restore the last TOP coordinates independently of the normal window coordinates.
+- On TOP exit, restore the separately saved normal window position without overwriting either record.
+- Persist normal-mode native title-bar moves using a debounced root Configure event; persist TOP-mode moves after compact drag release and mode transitions.
+- Ignore intermediate Configure events during TOP layout changes, and save the final settled rectangle after each mode transition.
+- Preserve existing user data; only add window.compact_position_initialized to the existing window settings object.
+- Run all prior v44.0.10 regression tests and test_focus_timer_window_positions.py.
+- Build the v44.0.11 app, side-by-side updater, launcher, embedded legacy bridge and standard installer. Publish only after all Windows build and integration tests pass.
