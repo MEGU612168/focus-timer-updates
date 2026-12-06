@@ -1,1 +1,1 @@
-Inspect fully patched v44.0.10 source for window positioning.
+Inspect exact post-release source version for TOP and normal position persistence.
