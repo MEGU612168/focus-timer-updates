@@ -1,2 +1,1 @@
-Reconstruct verified v44 builder and upload its updater source for an in-place update fix.
-Inspect current source for independent normal and TOP window geometry persistence.
+Inspect fully patched v44.0.10 source for window positioning.
