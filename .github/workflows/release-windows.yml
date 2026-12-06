@@ -188,11 +188,11 @@ jobs:
         shell: pwsh
         run: |
           python patches/apply_v44_0_12_top_exit_position.py
-          Copy-Item -LiteralPath 'patches/test_focus_timer_window_positions.py' -Destination 'FocusTimerApp\\test_focus_timer_window_positions.py' -Force
+          Copy-Item -LiteralPath 'patches/test_focus_timer_top_exit_position.py' -Destination 'FocusTimerApp\\test_focus_timer_top_exit_position.py' -Force
           $source = Get-Content 'FocusTimerApp\\FocusTimer.py' -Raw
-          if (!$source.Contains('APP_VERSION = "44.0.11"')) { throw "v44.0.11 window-position patch was not applied." }
-          if ($source -notmatch 'compact_position_initialized') { throw "Separate TOP position state is missing." }
-          if ($source -notmatch '_on_root_geometry_configure') { throw "Normal window move persistence is missing." }
+          if (!$source.Contains('APP_VERSION = "44.0.12"')) { throw "v44.0.12 TOP-exit position patch was not applied." }
+          if ($source -notmatch 'normal_rect_to_restore = list\(data\["window"\]\["normal"\]\)') { throw "Saved normal coordinates are not captured on TOP exit." }
+          if ($source -notmatch 'restore_normal_window_position_after_top') { throw "Delayed normal position restoration is missing." }
 
       - name: Run application and updater tests
         shell: pwsh
