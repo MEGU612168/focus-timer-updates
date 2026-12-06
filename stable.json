@@ -3,7 +3,7 @@
   "version": "44.0.12",
   "download_url": "https://github.com/MEGU612168/focus-timer-updates/releases/download/v44.0.12/FocusTimerBridge.exe",
   "sha256": "f511cc53a2ce7e5032a4622d11874ac397fae135fe56abd3fb17becd3f47ff5a",
-  "release_notes": "PCスリープ復帰後のスマホ未同期操作を同期完了まで保留。操作キューの二重保存・破損時のログ書き出し・再接続時の再送を追加。同期前PCデータをバックアップし、同期をスキップして再開する場合もバックアップとロールバックを実行。押下時刻を正確に再現できない場合は元の時刻を記録したうえで、確認後にクリック順で復旧。",
+  "release_notes": "TOP解除時に、保存済みの通常モード座標をウィンドウ装飾の再生成後に再適用。通常画面は元の位置へ戻り、TOP専用位置は独立して保持。通常→TOP→通常→TOPの位置切替を維持。",
   "schema_version": 1,
   "product": "focus-timer",
   "channel": "stable",
