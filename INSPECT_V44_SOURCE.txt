@@ -1,1 +1,1 @@
-Inspect v44 source focus windows for sleep adjustment and wake/offline UI defects (retry).
+Inspect v44 source focus windows for sleep adjustment and wake/offline UI defects (UTF-8).
