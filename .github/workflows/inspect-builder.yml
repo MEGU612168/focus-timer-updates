@@ -55,6 +55,10 @@ jobs:
           $source = Get-Content 'FocusTimerApp\\FocusTimer.py' -Raw
           if (!$source.Contains('APP_VERSION = "44.0.10"')) { throw "Expected exact released v44.0.10 source." }
 
+      - name: Print focused v44 source index for debugging
+        shell: pwsh
+        run: python patches/inspect_v44_debug.py
+
       - name: Upload exact v44 source for patching
         uses: actions/upload-artifact@v4
         with:
