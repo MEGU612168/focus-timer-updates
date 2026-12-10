@@ -3,7 +3,7 @@
   "version": "44.0.13",
   "download_url": "https://github.com/MEGU612168/focus-timer-updates/releases/download/v44.0.13/FocusTimerBridge.exe",
   "sha256": "e3fb90d8414425e7fa9534e2a80e400cc50b5ff8068ca541fac7a3b1ebc0ce1c",
-  "release_notes": "PCスリープ復帰後のスマホ未同期操作を同期完了まで保留。操作キューの二重保存・破損時のログ書き出し・再接続時の再送を追加。同期前PCデータをバックアップし、同期をスキップして再開する場合もバックアップとロールバックを実行。押下時刻を正確に再現できない場合は元の時刻を記録したうえで、確認後にクリック順で復旧。",
+  "release_notes": "Study / Rest / Sleep間の修正仕訳でスリープ残高を正しく増減し、スリープ中は終了予定時刻も補正。スマホ用オフライン操作画面を端末へ保存でき、PCスリープ中の操作は端末内に記録して復帰後に同期。",
   "schema_version": 1,
   "product": "focus-timer",
   "channel": "stable",
