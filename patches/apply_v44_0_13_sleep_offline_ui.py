@@ -125,6 +125,7 @@ old = '''const token=new URLSearchParams(location.search).get('token')||'';
 const QUEUE_KEY='focus_timer_mobile_queue_v1_'+token.slice(0,24);'''
 new = '''const EMBEDDED_TOKEN = '';
 const OFFLINE_API_BASE = '';
+const EMBEDDED_CLOCK_OFFSET_MS = 0;
 const token=EMBEDDED_TOKEN||new URLSearchParams(location.search).get('token')||'';
 const API_BASE_URL=OFFLINE_API_BASE||location.origin;
 function apiUrl(path){return API_BASE_URL+path+'?token='+encodeURIComponent(token)}
@@ -167,7 +168,7 @@ if(EMBEDDED_TOKEN){
   offlineSave.hidden=true;
   offlineHint.textContent='オフライン操作はこの端末に保存されます。PCが復帰すると自動で同期します。';
 }else{
-  offlineSave.href=location.origin+'/offline.html?token='+encodeURIComponent(token);
+  offlineSave.href=location.origin+'/offline.html?token='+encodeURIComponent(token)+'&offset_ms='+encodeURIComponent(clockOffset());
   offlineSave.hidden=false;
 }
 setConnection(false);
@@ -248,6 +249,11 @@ new = '''    def do_GET(self):
                 self._send(400, "Invalid host", "text/plain; charset=utf-8")
                 return
             embedded_token = str(mobile_access_token or "")
+            try:
+                embedded_offset_ms = int(float(parse_qs(parsed.query).get("offset_ms", ["0"])[0]))
+            except (TypeError, ValueError, OverflowError):
+                embedded_offset_ms = 0
+            embedded_offset_ms = max(-86400000, min(86400000, embedded_offset_ms))
             offline_html = MOBILE_HTML.replace(
                 "const EMBEDDED_TOKEN = '';",
                 "const EMBEDDED_TOKEN = '" + embedded_token + "';",
@@ -255,6 +261,10 @@ new = '''    def do_GET(self):
             ).replace(
                 "const OFFLINE_API_BASE = '';",
                 "const OFFLINE_API_BASE = 'http://" + host + "';",
+                1,
+            ).replace(
+                "const EMBEDDED_CLOCK_OFFSET_MS = 0;",
+                "const EMBEDDED_CLOCK_OFFSET_MS = " + str(embedded_offset_ms) + ";",
                 1,
             )
             self._send_offline_download(offline_html)
