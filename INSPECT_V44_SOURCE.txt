@@ -1,1 +1,1 @@
-Inspect exact v44.0.10 source for separate normal and TOP window positions.
+Inspect v44 source focus windows for sleep adjustment and wake/offline UI defects.
