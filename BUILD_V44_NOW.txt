@@ -1,1 +1,1 @@
-Release Focus Timer v44.0.13: apply the Sleep reclassification balance fix and standalone offline mobile controller. Preserve all existing data and settings.
+Rebuild and publish Focus Timer v44.0.13 with latest offline controller clock-offset fix. Publish stable.json after staging generated manifest and package before fetching/rebasing main.
