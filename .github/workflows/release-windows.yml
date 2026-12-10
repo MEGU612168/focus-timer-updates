@@ -504,7 +504,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "GitHub Release upload failed." }
 
           git config user.name 'github-actions[bot]'
-          git config user.email '41898282+users.noreply.github.com'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add stable.json "releases/$version/payload-updater.zip.b64"
           git commit -m "Publish Focus Timer v$version side-by-side stable update"
           git fetch origin main
