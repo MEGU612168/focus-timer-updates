@@ -1,7 +1,9 @@
 from pathlib import Path
 import ast
 import re
+import sys
 
+sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 path = Path("FocusTimerApp/FocusTimer.py")
 source = path.read_text(encoding="utf-8")
 tree = ast.parse(source)
