@@ -1,9 +1,1 @@
-Build Focus Timer ULTIMATE PRO v44.0.12 from released v44.0.10 source and v44.0.11 patches.
-- Keep v44.0.10 sleep/wake mobile recovery, update architecture, independent mode-position saving, Independent Alarm F5/F6, graph shortcut, goal counter and all existing user data unchanged.
-- Critical v44.0.12 fix: when leaving TOP mode, capture data["window"]["normal"] before the mode transition, rebuild the decorated normal window, and re-apply the saved normal geometry after Windows/Tk completes the overrideredirect/frame transition. Do not use the TOP coordinates for the full-size normal window.
-- Maintain separate normal and TOP positions. On entering TOP, use the saved TOP location; when exiting TOP, return to the independently saved normal location. Re-entering TOP should restore its own saved location.
-- Add tests that verify saved normal coordinates, invalid data rejection, capture-before-toggle ordering, and delayed apply-after-normal-layout ordering.
-- Run every existing regression suite plus test_focus_timer_top_exit_position.py.
-- Build v44.0.12 app, side-by-side updater, launcher, embedded legacy bridge and standard installer; publish stable.json only if all Windows build and integration tests pass.
-
-Re-run after correcting v44.0.12 test wiring; verify TOP exit position restoration before publication.
+Release Focus Timer v44.0.13: apply the Sleep reclassification balance fix and standalone offline mobile controller. Preserve all existing data and settings.
